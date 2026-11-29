@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { CalendarCheck, CheckCircle2, Clock3, RefreshCw, Send, UserCheck, XCircle } from 'lucide-react'
 import { supabase } from './supabase'
 
-type Session = { id: string; cohort_id: string; title: string; starts_at: string }
+type Session = { id: string; cohort_id: string; title: string; starts_at: string; ends_at: string | null }
+type CheckinPhase = 'before' | 'open' | 'closed' | 'unconfigured'
 type Attendance = {
   id: string; session_id: string; trainee_id: string; status: string; note: string | null
   recorded_at: string; checkin_at: string | null; arrival_at: string | null; late_minutes: number
@@ -14,6 +15,8 @@ const labels: Record<string, string> = {
   present: 'حاضر', late: 'متأخر', absent: 'غائب بدون عذر', excused: 'غائب بعذر معتمد',
   pending_checkin: 'وصول بانتظار الاعتماد', pending_excuse: 'عذر بانتظار المراجعة'
 }
+const PENDING_REVIEW_TEXT = 'لم يسجل حضور – Pending، في انتظار مراجعة الإدارة'
+const DEFAULT_EXCUSE_REASON = 'غياب بعذر معتمد من الإدارة'
 const localDateTime = (value: string) => {
   const d = new Date(value)
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -33,16 +36,45 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
   const [emergency, setEmergency] = useState(false)
   const [lateDrafts, setLateDrafts] = useState<Record<string, number>>({})
   const [timeDrafts, setTimeDrafts] = useState<Record<string, string>>({})
+  const [excuseDrafts, setExcuseDrafts] = useState<Record<string, string>>({})
+  const [now, setNow] = useState(() => Date.now())
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  const selectedSession = sessions.find(row => row.id === sessionId)
+  const startMs = selectedSession ? new Date(selectedSession.starts_at).getTime() : NaN
+  const endMs = selectedSession?.ends_at ? new Date(selectedSession.ends_at).getTime() : NaN
+  const phase: CheckinPhase | null = !selectedSession ? null
+    : Number.isNaN(endMs) ? 'unconfigured'
+    : now < startMs ? 'before'
+    : now < endMs ? 'open'
+    : 'closed'
+  const started = selectedSession ? now >= startMs : false
+  const ended = phase === 'closed'
+
+  // Re-render exactly when the session start / end is reached, even if the page stays open.
+  useEffect(() => {
+    const next = [startMs, endMs].filter(time => Number.isFinite(time) && time > Date.now()).sort((a, b) => a - b)[0]
+    if (next === undefined) return
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(next - Date.now() + 50, 2147483647))
+    return () => window.clearTimeout(timer)
+  }, [startMs, endMs, now])
+
+  // Background tabs may throttle timers, so re-sync the clock when the tab is shown again.
+  useEffect(() => {
+    const sync = () => setNow(Date.now())
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => { window.removeEventListener('focus', sync); document.removeEventListener('visibilitychange', sync) }
+  }, [])
+
   const loadSessions = useCallback(async () => {
     if (!supabase) { setError('تعذر الاتصال بقاعدة البيانات.'); setLoading(false); return }
     setLoading(true); setError('')
     const { data, error: queryError } = await supabase.from('sessions')
-      .select('id,cohort_id,title,starts_at').order('starts_at', { ascending: false })
+      .select('id,cohort_id,title,starts_at,ends_at').order('starts_at', { ascending: false })
     if (queryError) setError('تعذر تحميل اللقاءات: ' + queryError.message)
     const rows = (data ?? []) as Session[]
     setSessions(rows)
@@ -68,14 +100,19 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
     const { data: enrollments, error: enrollmentError } = await supabase.from('enrollments')
       .select('trainee_id').eq('cohort_id', selected.cohort_id)
     if (enrollmentError) { setError('تعذر تحميل أسماء المتدربين: ' + enrollmentError.message); return }
-    const ids = (enrollments ?? []).map(row => row.trainee_id)
+    const ids = [...new Set((enrollments ?? []).map(row => row.trainee_id as string))]
     if (!ids.length) { setMembers([]); return }
-    const { data: profiles, error: profileError } = await supabase.from('profiles').select('id,full_name').in('id', ids)
+    // Enrollment membership + CURRENT role: accounts that are now admin / super_admin are not trainees.
+    // Old enrollment and attendance rows are left untouched; they are simply not listed here.
+    const { data: profiles, error: profileError } = await supabase.from('profiles').select('id,full_name').in('id', ids).eq('role', 'trainee')
     if (profileError) { setError('تعذر تحميل بيانات المتدربين: ' + profileError.message); return }
     const recordMap = new Map(records.map(row => [row.trainee_id, row]))
     const rows = (profiles ?? []).map(profile => ({ id: profile.id, full_name: profile.full_name || 'متدرب بدون اسم', record: recordMap.get(profile.id) ?? null }))
     setMembers(rows)
-    setTimeDrafts(Object.fromEntries(rows.map(row => [row.id, localDateTime(row.record?.arrival_at || row.record?.checkin_at || new Date().toISOString())])))
+    // Left-join equivalent: every current trainee is listed, with record = null when no attendance row exists.
+    const sessionEnded = selected.ends_at ? Date.now() >= new Date(selected.ends_at).getTime() : false
+    const defaultTime = sessionEnded ? selected.starts_at : new Date().toISOString()
+    setTimeDrafts(Object.fromEntries(rows.map(row => [row.id, localDateTime(row.record?.arrival_at || row.record?.checkin_at || defaultTime)])))
     setLateDrafts(Object.fromEntries(rows.map(row => [row.id, row.record?.late_minutes ?? 0])))
   }, [canManage, sessionId, sessions])
 
@@ -85,7 +122,7 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
   async function refresh() { await loadSessions(); await loadAttendance() }
 
   async function submitCheckin() {
-    if (!supabase || !sessionId) return
+    if (!supabase || !sessionId || phase !== 'open') return
     setSaving(true); setError(''); setSuccess('')
     const { error: rpcError } = await supabase.rpc('horus_submit_checkin', { _session_id: sessionId })
     setSaving(false)
@@ -106,6 +143,8 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
 
   async function updateRecord(member: Member, changes: Record<string, unknown>) {
     if (!supabase) return
+    // A trainee with no attendance row can only be decided on by an admin after the session has ended.
+    if (!member.record && !ended) return
     setSaving(true); setError(''); setSuccess('')
     const payload = { ...changes, updated_at: new Date().toISOString() }
     const result = member.record
@@ -139,25 +178,9 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
     })
   }
 
-  async function markRemainingAbsent() {
-    if (!supabase || !selectedSession || !started) return
-    const missing = members.filter(member => !member.record)
-    if (!missing.length) return
-    if (!window.confirm(`سيتم تسجيل ${missing.length} متدرب كغائب بدون عذر لعدم وجود تسجيل. هل تريد المتابعة؟`)) return
-    setSaving(true); setError(''); setSuccess('')
-    const user = await supabase.auth.getUser()
-    const now = new Date().toISOString()
-    const { error: insertError } = await supabase.from('attendance').insert(missing.map(member => ({
-      session_id: sessionId, trainee_id: member.id, status: 'absent', late_minutes: 0,
-      excuse_status: 'none', source: 'manual', recorded_by: user.data.user?.id, recorded_at: now
-    })))
-    setSaving(false)
-    if (insertError) setError('تعذر تسجيل الغياب للمتدربين غير المسجلين: ' + insertError.message)
-    else { setSuccess('تم تسجيل الغياب للمتدربين الذين لم يقدموا أي تسجيل.'); await loadAttendance() }
-  }
-
   async function manualStatus(member: Member, status: 'present' | 'absent' | 'late') {
     const actual = new Date(timeDrafts[member.id] || new Date().toISOString())
+    if (status !== 'absent' && Number.isNaN(actual.getTime())) { setError('وقت الوصول غير صالح.'); return }
     await updateRecord(member, {
       status, late_minutes: status === 'late' ? Math.max(0, Number(lateDrafts[member.id] ?? 0)) : 0,
       arrival_at: status === 'absent' ? null : actual.toISOString(),
@@ -165,8 +188,14 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
     })
   }
 
-  const selectedSession = sessions.find(row => row.id === sessionId)
-  const started = selectedSession ? Date.now() >= new Date(selectedSession.starts_at).getTime() : false
+  async function manualExcused(member: Member) {
+    const reasonText = (excuseDrafts[member.id] ?? member.record?.excuse_reason ?? '').trim() || DEFAULT_EXCUSE_REASON
+    await updateRecord(member, {
+      status: 'excused', late_minutes: 0, arrival_at: null,
+      excuse_status: 'approved', excuse_reason: reasonText,
+      approved_by: (await supabase?.auth.getUser())?.data.user?.id, approved_at: new Date().toISOString()
+    })
+  }
 
   return <section className="attendance-page">
     <div className="attendance-heading">
@@ -181,7 +210,7 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
           {sessions.map(session => <option key={session.id} value={session.id}>{session.title} · {showTime(session.starts_at)}</option>)}
         </select>
       </label>
-      {selectedSession && <div className="attendance-session-meta"><Clock3 size={16}/> موعد اللقاء: {showTime(selectedSession.starts_at)}</div>}
+      {selectedSession && <div className="attendance-session-meta"><Clock3 size={16}/> بداية اللقاء: {showTime(selectedSession.starts_at)} · {selectedSession.ends_at ? 'نهاية اللقاء: ' + showTime(selectedSession.ends_at) : 'وقت نهاية اللقاء لم يتم تحديده بعد'}</div>}
       {!canManage ? <div className="attendance-trainee-card">
         <div className="attendance-card-title"><UserCheck size={21}/><div><strong>تسجيل حالتك في اللقاء</strong><small>وقت التسجيل يُحفظ تلقائيًا ولا يمكنك تعديله أو تكراره.</small></div></div>
         {myRecord ? <div className="attendance-my-status">
@@ -194,8 +223,11 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
           {myRecord.status === 'pending_checkin' && <em>تم إرسال وقت الوصول وينتظر اعتماد القائد</em>}
           {myRecord.excuse_status === 'rejected' && <em>تم رفض العذر، وتم تسجيل الغياب بدون عذر</em>}
         </div> : <div className="attendance-actions">
-          {started ? <button className="gold-btn" onClick={() => void submitCheckin()} disabled={saving}><UserCheck size={16}/> أنا وصلت</button>
-            : <div className="attendance-wait"><Clock3 size={16}/> زر تسجيل الوصول سيظهر من موعد بداية اللقاء.</div>}
+          <div className="attendance-wait"><Clock3 size={16}/> {ended ? PENDING_REVIEW_TEXT : 'لم تسجل حضورك في هذا اللقاء بعد.'}</div>
+          {phase === 'open' ? <button className="gold-btn" onClick={() => void submitCheckin()} disabled={saving}><UserCheck size={16}/> أنا وصلت</button>
+            : phase === 'before' ? <div className="attendance-wait"><Clock3 size={16}/> زر تسجيل الوصول سيظهر من موعد بداية اللقاء.</div>
+            : phase === 'closed' ? <div className="attendance-wait"><Clock3 size={16}/> انتهى وقت اللقاء، وتم إغلاق تسجيل الوصول.</div>
+            : <div className="attendance-wait"><Clock3 size={16}/> لم يتم تحديد وقت نهاية اللقاء بعد، لذلك تسجيل الوصول غير متاح حاليًا.</div>}
           <div className="attendance-absence">
             <strong>لم أتمكن من الحضور</strong>
             <textarea value={reason} onChange={event => setReason(event.target.value)} placeholder="سبب عدم الحضور (اختياري)" rows={3}/>
@@ -205,11 +237,11 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
           </div>
         </div>}
       </div> : <div className="attendance-roster">
-        <div className="attendance-roster-head"><div><strong>كشف المتدربين</strong><small>{members.length} متدرب · {members.filter(member => !member.record).length} بدون تسجيل</small></div><div className="attendance-roster-tools"><span>الاعتماد والتصحيح متاحان للقائد فقط</span>{started && members.some(member => !member.record) && <button className="outline-btn" onClick={() => void markRemainingAbsent()} disabled={saving}>تسجيل غير المسجلين كغياب</button>}</div></div>
+        <div className="attendance-roster-head"><div><strong>كشف المتدربين</strong><small>{members.length} متدرب · {members.filter(member => !member.record).length} بدون تسجيل{ended ? ' (Pending)' : ''}</small></div><div className="attendance-roster-tools"><span>الاعتماد والتصحيح متاحان للقائد فقط</span></div></div>
         {!members.length ? <div className="admin-empty">لا يوجد متدربون مسجلون في هذه الدفعة.</div> : members.map(member => {
           const record = member.record
           return <article className="attendance-member" key={member.id}>
-            <div className="attendance-member-main"><strong>{member.full_name}</strong><span className={'attendance-status status-' + (record?.status || 'unmarked')}>{record ? labels[record.status] : 'لم يسجل بعد'}</span></div>
+            <div className="attendance-member-main"><strong>{member.full_name}</strong><span className={'attendance-status status-' + (record?.status || 'unmarked')}>{record ? (labels[record.status] || record.status) : ended ? PENDING_REVIEW_TEXT : 'لم يسجل بعد'}</span></div>
             {record?.checkin_at && <p className="attendance-record-time">وقت التسجيل الأصلي: {showTime(record.checkin_at)}</p>}
             {record?.excuse_reason && <p className="attendance-reason">سبب الغياب: {record.excuse_reason} {record.excuse_emergency ? ' · بلاغ طارئ' : ''}</p>}
             {record?.status === 'pending_checkin' && <>
@@ -223,7 +255,8 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
               <button className="gold-btn" onClick={() => void reviewExcuse(member,true)} disabled={saving}><CheckCircle2 size={15}/> اعتماد العذر</button>
               <button className="outline-btn" onClick={() => void reviewExcuse(member,false)} disabled={saving}><XCircle size={15}/> رفض العذر</button>
             </div>}
-            {record?.status !== 'pending_checkin' && record?.status !== 'pending_excuse' && <div className="attendance-manual-actions">
+            {!record && !ended && <p className="attendance-record-time">قرار الحضور لهذا المتدرب يصبح متاحًا بعد انتهاء اللقاء.</p>}
+            {record?.status !== 'pending_checkin' && record?.status !== 'pending_excuse' && (record || ended) && <div className="attendance-manual-actions">
               <label>وقت الوصول المعتمد
                 <input type="datetime-local" value={timeDrafts[member.id] || ''} onChange={event => setTimeDrafts(old => ({...old,[member.id]:event.target.value}))}/>
               </label>
@@ -233,6 +266,10 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
               <button className="outline-btn" onClick={() => void manualStatus(member,'present')} disabled={saving}>حاضر</button>
               <button className="outline-btn" onClick={() => void manualStatus(member,'late')} disabled={saving}>متأخر</button>
               <button className="outline-btn" onClick={() => void manualStatus(member,'absent')} disabled={saving}>غائب</button>
+              <label>سبب العذر (للغياب بعذر)
+                <input type="text" maxLength={300} placeholder={DEFAULT_EXCUSE_REASON} value={excuseDrafts[member.id] ?? record?.excuse_reason ?? ''} onChange={event => setExcuseDrafts(old => ({...old,[member.id]:event.target.value}))}/>
+              </label>
+              <button className="outline-btn" onClick={() => void manualExcused(member)} disabled={saving}>غائب بعذر</button>
             </div>}
             {record && <small className="attendance-record-footer">وقت الإرسال: {showTime(record.recorded_at)}{record.approved_at ? ' · آخر اعتماد: ' + showTime(record.approved_at) : ''}</small>}
           </article>

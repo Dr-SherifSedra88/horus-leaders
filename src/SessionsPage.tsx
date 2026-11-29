@@ -9,6 +9,7 @@ type Session = {
   cohort_id: string
   title: string
   starts_at: string
+  ends_at: string | null
   location_or_link: string | null
   notes: string | null
 }
@@ -35,6 +36,7 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
   const [selectedCohort, setSelectedCohort] = useState('')
   const [title, setTitle] = useState('')
   const [startsAt, setStartsAt] = useState('')
+  const [endsAt, setEndsAt] = useState('')
   const [location, setLocation] = useState('')
   const [notes, setNotes] = useState('')
   const [editingId, setEditingId] = useState('')
@@ -97,7 +99,7 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
 
     const { data: sessionData, error: sessionError } = await supabase
       .from('sessions')
-      .select('id,cohort_id,title,starts_at,location_or_link,notes')
+      .select('id,cohort_id,title,starts_at,ends_at,location_or_link,notes')
       .in('cohort_id', ids)
       .order('starts_at', { ascending: true })
     if (sessionError) setError('تعذر تحميل اللقاءات: ' + sessionError.message)
@@ -123,6 +125,7 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
   function resetForm() {
     setTitle('')
     setStartsAt('')
+    setEndsAt('')
     setLocation('')
     setNotes('')
     setSelectedFiles([])
@@ -135,6 +138,8 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
     setSelectedCohort(session.cohort_id)
     setTitle(session.title)
     setStartsAt(toLocalInput(session.starts_at))
+    // Legacy sessions may have ends_at = NULL: leave the field empty so the admin must enter it.
+    setEndsAt(session.ends_at ? toLocalInput(session.ends_at) : '')
     setLocation(session.location_or_link ?? '')
     setNotes(session.notes ?? '')
     setShowForm(true)
@@ -145,13 +150,28 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
   async function saveSession(event: FormEvent) {
     event.preventDefault()
     if (!supabase || !selectedCohort || !title.trim() || !startsAt) return
-    setSaving(true)
     setError('')
     setSuccess('')
+    if (!endsAt) {
+      setError('وقت نهاية اللقاء مطلوب. من فضلك حدد تاريخ ووقت انتهاء اللقاء.')
+      return
+    }
+    const startDate = new Date(startsAt)
+    const endDate = new Date(endsAt)
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      setError('تاريخ البداية أو النهاية غير صالح.')
+      return
+    }
+    if (endDate.getTime() <= startDate.getTime()) {
+      setError('وقت نهاية اللقاء يجب أن يكون بعد وقت بدايته.')
+      return
+    }
+    setSaving(true)
     const payload = {
       cohort_id: selectedCohort,
       title: title.trim(),
-      starts_at: new Date(startsAt).toISOString(),
+      starts_at: startDate.toISOString(),
+      ends_at: endDate.toISOString(),
       location_or_link: location.trim() || null,
       notes: notes.trim() || null
     }
@@ -284,7 +304,9 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
         </select>
       </label>
       <label>عنوان اللقاء<input value={title} onChange={event => setTitle(event.target.value)} maxLength={150} placeholder="مثال: مهارات القيادة الكشفية" required/></label>
-      <label>التاريخ والوقت<input type="datetime-local" value={startsAt} onChange={event => setStartsAt(event.target.value)} required/></label>
+      <label>وقت بداية اللقاء<input type="datetime-local" value={startsAt} onChange={event => setStartsAt(event.target.value)} required/></label>
+      <label>وقت نهاية اللقاء<input type="datetime-local" value={endsAt} min={startsAt || undefined} onChange={event => setEndsAt(event.target.value)} required/></label>
+      {editingId && !endsAt && <small className="notice">هذا لقاء قديم بدون وقت نهاية. يجب إدخال وقت النهاية قبل حفظ التعديلات.</small>}
       <label>المكان أو رابط اللقاء<input value={location} onChange={event => setLocation(event.target.value)} placeholder="عنوان المكان أو رابط Zoom / Google Meet"/></label>
       <label>الوصف والمواد التعليمية<textarea value={notes} onChange={event => setNotes(event.target.value)} rows={4} placeholder="اكتب وصف اللقاء، التعليمات، وروابط ملفات PDF أو الفيديوهات..."/></label>
       <label className="session-file-picker">إرفاق ملفات (PDF، Word، Excel، PowerPoint، صور أو نص)
@@ -307,7 +329,8 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
           <div className="session-card-content">
             <div className="session-card-top"><span className="cohort-status">{cohort?.name ?? 'الدفعة'}</span>{canManage && <div className="session-actions"><button onClick={() => startEditing(session)} aria-label="تعديل اللقاء"><Pencil size={15}/></button><button onClick={() => void deleteSession(session.id)} aria-label="حذف اللقاء"><Trash2 size={15}/></button></div>}</div>
             <h2>{session.title}</h2>
-            <p className="session-time"><Clock size={15}/>{displayDate(session.starts_at)}</p>
+            <p className="session-time"><Clock size={15}/>من: {displayDate(session.starts_at)}</p>
+            <p className="session-time"><Clock size={15}/>{session.ends_at ? 'إلى: ' + displayDate(session.ends_at) : 'وقت نهاية اللقاء غير محدد بعد'}</p>
             {session.location_or_link && <p className="session-location"><MapPin size={15}/><span>{session.location_or_link}</span></p>}
             {session.notes && <div className="session-notes">{session.notes.split(/(https?:\/\/[^\s]+)/g).map((part, index) => /^https?:\/\//.test(part) ? <a key={index} href={part} target="_blank" rel="noreferrer">{part} <LinkIcon size={12}/></a> : <span key={index}>{part}</span>)}</div>}
             {attachments.filter(file => file.session_id === session.id).length > 0 && <div className="session-attachments">
