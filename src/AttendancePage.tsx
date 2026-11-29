@@ -7,7 +7,7 @@ type CheckinPhase = 'before' | 'open' | 'closed' | 'unconfigured'
 type Attendance = {
   id: string; session_id: string; trainee_id: string; status: string; note: string | null
   recorded_at: string; checkin_at: string | null; arrival_at: string | null; late_minutes: number
-  excuse_reason: string | null; excuse_emergency: boolean; excuse_status: string; approved_at: string | null
+  excuse_reason: string | null; excuse_emergency: boolean; excuse_status: string; approved_at: string | null; source: string | null
 }
 type Member = { id: string; full_name: string; record: Attendance | null }
 
@@ -15,6 +15,11 @@ const labels: Record<string, string> = {
   present: 'حاضر', late: 'متأخر', absent: 'غائب بدون عذر', excused: 'غائب بعذر معتمد',
   pending_checkin: 'وصول بانتظار الاعتماد', pending_excuse: 'عذر بانتظار المراجعة'
 }
+// Which kind of trainee-submitted absence notification a record came from (null = not a notification).
+const reportKind = (record: Attendance): 'emergency' | 'ordinary' | null =>
+  record.excuse_emergency ? 'emergency'
+    : record.source === 'self' && !record.checkin_at && ['absent', 'pending_excuse', 'excused'].includes(record.status) ? 'ordinary'
+    : null
 const PENDING_REVIEW_TEXT = 'لم يسجل حضور – Pending، في انتظار مراجعة الإدارة'
 const DEFAULT_EXCUSE_REASON = 'غياب بعذر معتمد من الإدارة'
 const localDateTime = (value: string) => {
@@ -33,7 +38,7 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
   const [members, setMembers] = useState<Member[]>([])
   const [myRecord, setMyRecord] = useState<Attendance | null>(null)
   const [reason, setReason] = useState('')
-  const [emergency, setEmergency] = useState(false)
+  const [emergencyReason, setEmergencyReason] = useState('')
   const [lateDrafts, setLateDrafts] = useState<Record<string, number>>({})
   const [timeDrafts, setTimeDrafts] = useState<Record<string, string>>({})
   const [excuseDrafts, setExcuseDrafts] = useState<Record<string, string>>({})
@@ -86,7 +91,7 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
     if (!supabase || !sessionId) { setMembers([]); setMyRecord(null); return }
     setError('')
     const { data: attendanceData, error: attendanceError } = await supabase.from('attendance')
-      .select('id,session_id,trainee_id,status,note,recorded_at,checkin_at,arrival_at,late_minutes,excuse_reason,excuse_emergency,excuse_status,approved_at')
+      .select('id,session_id,trainee_id,status,note,recorded_at,checkin_at,arrival_at,late_minutes,excuse_reason,excuse_emergency,excuse_status,approved_at,source')
       .eq('session_id', sessionId)
     if (attendanceError) { setError('تعذر تحميل سجل الحضور: ' + attendanceError.message); return }
     const records = (attendanceData ?? []) as Attendance[]
@@ -130,15 +135,20 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
     else { setSuccess('تم تسجيل وقت وصولك وإرسال الطلب للقائد لاعتماده.'); await loadAttendance() }
   }
 
-  async function submitAbsence() {
+  // Both report types use the existing horus_submit_absence RPC; only the _emergency flag differs.
+  async function submitAbsence(isEmergency: boolean) {
     if (!supabase || !sessionId) return
+    const text = (isEmergency ? emergencyReason : reason).trim()
     setSaving(true); setError(''); setSuccess('')
     const { error: rpcError } = await supabase.rpc('horus_submit_absence', {
-      _session_id: sessionId, _reason: reason.trim() || null, _emergency: emergency
+      _session_id: sessionId, _reason: text || null, _emergency: isEmergency
     })
     setSaving(false)
     if (rpcError) setError(rpcError.message)
-    else { setSuccess('تم إرسال بلاغ عدم الحضور.'); setReason(''); await loadAttendance() }
+    else {
+      setSuccess(isEmergency ? 'تم إرسال البلاغ الطارئ، وهو في انتظار مراجعة القائد.' : 'تم إرسال بلاغ عدم الحضور، وهو في انتظار مراجعة القائد.')
+      setReason(''); setEmergencyReason(''); await loadAttendance()
+    }
   }
 
   async function updateRecord(member: Member, changes: Record<string, unknown>) {
@@ -229,11 +239,17 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
             : phase === 'closed' ? <div className="attendance-wait"><Clock3 size={16}/> انتهى وقت اللقاء، وتم إغلاق تسجيل الوصول.</div>
             : <div className="attendance-wait"><Clock3 size={16}/> لم يتم تحديد وقت نهاية اللقاء بعد، لذلك تسجيل الوصول غير متاح حاليًا.</div>}
           <div className="attendance-absence">
-            <strong>لم أتمكن من الحضور</strong>
+            <strong>إبلاغ عن عدم الحضور</strong>
+            <small>استخدم هذا الخيار إذا كنت تعلم مسبقًا أنك لن تحضر.</small>
             <textarea value={reason} onChange={event => setReason(event.target.value)} placeholder="سبب عدم الحضور (اختياري)" rows={3}/>
-            {started && <label className="attendance-emergency"><input type="checkbox" checked={emergency} onChange={event => setEmergency(event.target.checked)}/> أبلغ عن ظرف طارئ بعد بداية اللقاء</label>}
-            <button className="outline-btn" onClick={() => void submitAbsence()} disabled={saving || (started && !emergency)}><Send size={15}/> إرسال بلاغ عدم الحضور</button>
-            {started && <small>بعد بداية اللقاء، يُقبل البلاغ فقط عند تحديد أنه ظرف طارئ، ويظل العذر خاضعًا لموافقة القائد.</small>}
+            <button className="outline-btn" onClick={() => void submitAbsence(false)} disabled={saving || started}><Send size={15}/> إبلاغ عن عدم الحضور</button>
+            {started && <small>بعد بداية اللقاء لا يقبل النظام بلاغ عدم حضور عادي، استخدم زر «ظرف طارئ».</small>}
+          </div>
+          <div className="attendance-absence attendance-absence-emergency">
+            <strong>ظرف طارئ</strong>
+            <small>استخدم هذا الخيار إذا منعك ظرف غير متوقع من الحضور ولم تتمكن من إبلاغ الإدارة مسبقًا. يخضع البلاغ لمراجعة القائد.</small>
+            <textarea value={emergencyReason} onChange={event => setEmergencyReason(event.target.value)} placeholder="اشرح ما حدث" rows={3}/>
+            <button className="outline-btn" onClick={() => void submitAbsence(true)} disabled={saving}><Send size={15}/> ظرف طارئ</button>
           </div>
         </div>}
       </div> : <div className="attendance-roster">
@@ -243,7 +259,8 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
           return <article className="attendance-member" key={member.id}>
             <div className="attendance-member-main"><strong>{member.full_name}</strong><span className={'attendance-status status-' + (record?.status || 'unmarked')}>{record ? (labels[record.status] || record.status) : ended ? PENDING_REVIEW_TEXT : 'لم يسجل بعد'}</span></div>
             {record?.checkin_at && <p className="attendance-record-time">وقت التسجيل الأصلي: {showTime(record.checkin_at)}</p>}
-            {record?.excuse_reason && <p className="attendance-reason">سبب الغياب: {record.excuse_reason} {record.excuse_emergency ? ' · بلاغ طارئ' : ''}</p>}
+            {record && reportKind(record) && <p className="attendance-reason"><strong>{reportKind(record) === 'emergency' ? 'نوع البلاغ: ظرف طارئ' : 'نوع البلاغ: إبلاغ عن عدم الحضور'}</strong>{record.excuse_reason ? '' : ' · لم يُذكر سبب'}</p>}
+            {record?.excuse_reason && <p className="attendance-reason">سبب الغياب: {record.excuse_reason}</p>}
             {record?.status === 'pending_checkin' && <>
               <label className="attendance-time-edit">وقت الوصول (للتصحيح عند الحاجة)
                 <input type="datetime-local" value={timeDrafts[member.id] || ''} onChange={event => setTimeDrafts(old => ({...old,[member.id]:event.target.value}))}/>
