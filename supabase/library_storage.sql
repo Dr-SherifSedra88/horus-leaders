@@ -1,5 +1,7 @@
 -- Horus Leaders: shared training library storage
 -- Run in Supabase SQL Editor after schema.sql and policies.sql.
+alter table public.library_items add column if not exists mime_type text;
+alter table public.library_items add column if not exists file_size bigint;
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('library-files','library-files',false,20971520,array[
 'application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document',
