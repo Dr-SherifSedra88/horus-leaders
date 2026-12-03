@@ -136,7 +136,7 @@ export default function App() {
   const current = nav.find(n=>n.id===page)!
   return <div className="app-shell">
     <aside className={`sidebar ${menu?'open':''}`}>
-      <div className="brand"><div className="brand-mark"><Anchor size={25}/></div><div><b>HORUS LEADERS</b><small>مجموعة حورس البحرية</small></div><button className="close-menu" onClick={()=>setMenu(false)} aria-label="إغلاق"><X/></button></div>
+      <div className="brand"><div className="brand-mark"><img src="/horus-logo.webp" alt="شعار مجموعة حورس البحرية"/></div><div><b>HORUS LEADERS</b><small>مجموعة حورس البحرية</small></div><button className="close-menu" onClick={()=>setMenu(false)} aria-label="إغلاق"><X/></button></div>
       <div className="side-caption">مساحة التدريب</div>
       <nav>{nav.filter(item=>(item.id!=='admin'||userRole==='admin'||userRole==='super_admin')&&(item.id!=='users'||userRole==='super_admin')).map(item=>{const Icon=item.icon;return <button key={item.id} className={`nav-item ${page===item.id?'active':''}`} onClick={()=>{setPage(item.id);setMenu(false)}}><Icon size={19}/><span>{item.label}</span>{page===item.id&&<ChevronLeft size={16} className="nav-arrow"/>}</button>})}</nav>
       <div className="sidebar-bottom"><div className="support-card"><ShieldCheck size={19}/><b>رحلة إعداد القادة</b><p>نتعلم، نخدم، ونقود بروح الفريق.</p></div><small>الإصدار التجريبي 0.1</small></div>
