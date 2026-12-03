@@ -4,6 +4,8 @@ import { supabase } from './supabase'
 
 type Cohort = { id: string; name: string; year: number }
 type Attachment = { id: string; session_id: string; file_path: string; file_name: string; mime_type: string | null; file_size: number | null; created_at: string }
+type LibraryItem = { id: string; title: string; description: string | null; file_path: string | null; external_url: string | null; file_size: number | null; mime_type: string | null; published: boolean }
+type LibraryLink = { id: string; session_id: string; library_item_id: string; item: LibraryItem }
 type Session = {
   id: string
   cohort_id: string
@@ -32,6 +34,9 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
   const [cohorts, setCohorts] = useState<Cohort[]>([])
   const [sessions, setSessions] = useState<Session[]>([])
   const [attachments, setAttachments] = useState<Attachment[]>([])
+  const [libraryLinks, setLibraryLinks] = useState<LibraryLink[]>([])
+  const [libraryOptions, setLibraryOptions] = useState<LibraryItem[]>([])
+  const [selectedLibraryIds, setSelectedLibraryIds] = useState<string[]>([])
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [selectedCohort, setSelectedCohort] = useState('')
   const [title, setTitle] = useState('')
@@ -105,7 +110,20 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
     if (sessionError) setError('تعذر تحميل اللقاءات: ' + sessionError.message)
     const loadedSessions = (sessionData ?? []) as Session[]
     setSessions(loadedSessions)
+    const { data: libraryData, error: libraryError } = await supabase.from('library_items').select('id,title,description,file_path,external_url,file_size,mime_type,published').order('title', { ascending: true })
+    if (libraryError) setError('تم تحميل اللقاءات، لكن تعذر تحميل ملفات المكتبة: ' + libraryError.message)
+    setLibraryOptions((libraryData ?? []) as LibraryItem[])
     if (loadedSessions.length) {
+      const { data: linkData, error: linkError } = await supabase.from('session_library_links').select('id,session_id,library_item_id,created_at').in('session_id', loadedSessions.map(item => item.id))
+      if (linkError) setError('تعذر تحميل ملفات المكتبة المرتبطة باللقاءات: ' + linkError.message)
+      const links = linkData ?? []
+      const linkedIds = [...new Set(links.map(item => item.library_item_id))]
+      if (linkedIds.length) {
+        const { data: linkedItems, error: linkedItemsError } = await supabase.from('library_items').select('id,title,description,file_path,external_url,file_size,mime_type,published').in('id', linkedIds)
+        if (linkedItemsError) setError('تعذر تحميل تفاصيل بعض ملفات اللقاءات: ' + linkedItemsError.message)
+        const byId = new Map(((linkedItems ?? []) as LibraryItem[]).map(item => [item.id, item]))
+        setLibraryLinks(links.flatMap(link => { const item = byId.get(link.library_item_id); return item ? [{ ...link, item } as LibraryLink] : [] }))
+      } else setLibraryLinks([])
       const { data: attachmentData, error: attachmentError } = await supabase
         .from('session_attachments')
         .select('id,session_id,file_path,file_name,mime_type,file_size,created_at')
@@ -115,6 +133,7 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
       setAttachments((attachmentData ?? []) as Attachment[])
     } else {
       setAttachments([])
+      setLibraryLinks([])
     }
     setSelectedCohort(current => current && ids.includes(current) ? current : ids[0])
     setLoading(false)
@@ -129,6 +148,7 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
     setLocation('')
     setNotes('')
     setSelectedFiles([])
+    setSelectedLibraryIds([])
     setEditingId('')
     setShowForm(false)
   }
@@ -142,6 +162,7 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
     setEndsAt(session.ends_at ? toLocalInput(session.ends_at) : '')
     setLocation(session.location_or_link ?? '')
     setNotes(session.notes ?? '')
+    setSelectedLibraryIds(libraryLinks.filter(link => link.session_id === session.id).map(link => link.library_item_id))
     setShowForm(true)
     setError('')
     setSuccess('')
@@ -187,33 +208,29 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
     const cohortId = result.data.cohort_id as string
     const uploadErrors: string[] = []
     const userResult = await supabase.auth.getUser()
+    const { error: clearLinksError } = await supabase.from('session_library_links').delete().eq('session_id', sessionId)
+    if (clearLinksError) uploadErrors.push('تعذر تحديث روابط ملفات المكتبة: ' + clearLinksError.message)
+    if (!clearLinksError && selectedLibraryIds.length) {
+      const { error: linkInsertError } = await supabase.from('session_library_links').insert(selectedLibraryIds.map(library_item_id => ({ session_id: sessionId, library_item_id, added_by: userResult.data.user?.id })))
+      if (linkInsertError) uploadErrors.push('تعذر ربط ملفات المكتبة المختارة: ' + linkInsertError.message)
+    }
     for (const file of selectedFiles) {
-      if (file.size > 20 * 1024 * 1024) {
-        uploadErrors.push(file.name + ': حجم الملف أكبر من 20 ميجابايت.')
+      if (file.size > 20 * 1024 * 1024) { uploadErrors.push(file.name + ': حجم الملف أكبر من 20 ميجابايت.'); continue }
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'session-file'
+      const filePath = crypto.randomUUID() + '/' + safeName
+      const { error: uploadError } = await supabase.storage.from('library-files').upload(filePath, file, { contentType: file.type || undefined, upsert: false })
+      if (uploadError) { uploadErrors.push(file.name + ': ' + uploadError.message); continue }
+      const { data: libraryItem, error: itemError } = await supabase.from('library_items').insert({
+        title: file.name, description: 'تمت إضافته من مرفقات اللقاء: ' + title.trim(), item_type: 'file', file_path: filePath,
+        is_core: true, published: true, mime_type: file.type || null, file_size: file.size, created_by: userResult.data.user?.id ?? null
+      }).select('id').single()
+      if (itemError || !libraryItem) {
+        await supabase.storage.from('library-files').remove([filePath])
+        uploadErrors.push(file.name + ': تعذر حفظ الملف في المكتبة - ' + (itemError?.message ?? 'لم يتم إنشاء سجل الملف.'))
         continue
       }
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment'
-      const filePath = cohortId + '/' + sessionId + '/' + crypto.randomUUID() + '-' + safeName
-      const { error: uploadError } = await supabase.storage.from('session-attachments').upload(filePath, file, {
-        contentType: file.type || undefined,
-        upsert: false
-      })
-      if (uploadError) {
-        uploadErrors.push(file.name + ': ' + uploadError.message)
-        continue
-      }
-      const { error: metadataError } = await supabase.from('session_attachments').insert({
-        session_id: sessionId,
-        file_path: filePath,
-        file_name: file.name,
-        mime_type: file.type || null,
-        file_size: file.size,
-        uploaded_by: userResult.data.user?.id
-      })
-      if (metadataError) {
-        await supabase.storage.from('session-attachments').remove([filePath])
-        uploadErrors.push(file.name + ': تعذر تسجيل بيانات الملف - ' + metadataError.message)
-      }
+      const { error: linkError } = await supabase.from('session_library_links').insert({ session_id: sessionId, library_item_id: libraryItem.id, added_by: userResult.data.user?.id })
+      if (linkError) uploadErrors.push(file.name + ': تم حفظه في المكتبة لكن تعذر ربطه باللقاء - ' + linkError.message)
     }
     setSaving(false)
     resetForm()
@@ -242,6 +259,24 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
     await loadSessions()
   }
 
+
+  async function openLibraryItem(item: LibraryItem) {
+    if (!supabase) return
+    if (item.external_url) { window.open(item.external_url, '_blank', 'noopener,noreferrer'); return }
+    if (!item.file_path) return
+    const { data, error: urlError } = await supabase.storage.from('library-files').createSignedUrl(item.file_path, 300)
+    if (urlError || !data?.signedUrl) { setError('تعذر فتح ملف المكتبة: ' + (urlError?.message ?? 'الرابط غير متاح.')); return }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+  }
+
+  async function unlinkLibraryItem(link: LibraryLink) {
+    if (!supabase || !canManage) return
+    if (!window.confirm('إزالة الملف من هذا اللقاء فقط؟ سيظل الملف محفوظًا في المكتبة.')) return
+    const { error } = await supabase.from('session_library_links').delete().eq('id', link.id)
+    if (error) { setError('تعذر إزالة الملف من اللقاء: ' + error.message); return }
+    setLibraryLinks(current => current.filter(row => row.id !== link.id))
+    setSuccess('تمت إزالة الملف من اللقاء، وما زال محفوظًا في المكتبة.')
+  }
 
   async function openAttachment(attachment: Attachment) {
     if (!supabase) return
@@ -309,10 +344,11 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
       {editingId && !endsAt && <small className="notice">هذا لقاء قديم بدون وقت نهاية. يجب إدخال وقت النهاية قبل حفظ التعديلات.</small>}
       <label>المكان أو رابط اللقاء<input value={location} onChange={event => setLocation(event.target.value)} placeholder="عنوان المكان أو رابط Zoom / Google Meet"/></label>
       <label>الوصف والمواد التعليمية<textarea value={notes} onChange={event => setNotes(event.target.value)} rows={4} placeholder="اكتب وصف اللقاء، التعليمات، وروابط ملفات PDF أو الفيديوهات..."/></label>
-      <label className="session-file-picker">إرفاق ملفات (PDF، Word، Excel، PowerPoint، صور أو نص)
+      <div className="session-library-picker"><strong>إضافة ملفات من المكتبة</strong><p>اختار الملفات الموجودة بالفعل؛ هتظهر في اللقاء من غير ما نرفع نسخة جديدة.</p>{libraryOptions.length === 0 ? <small>لا توجد ملفات متاحة في المكتبة حاليًا.</small> : <div className="session-library-options">{libraryOptions.map(item => <label key={item.id}><input type="checkbox" checked={selectedLibraryIds.includes(item.id)} onChange={event => setSelectedLibraryIds(current => event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id))}/><span>{item.title}<small>{item.file_size ? (item.file_size / (1024 * 1024)).toFixed(2) + ' MB' : 'رابط أو ملف'}</small></span></label>)}</div>}</div>
+      <label className="session-file-picker">أو ارفع ملفًا جديدًا (سيُحفظ تلقائيًا في المكتبة ويرتبط بهذا اللقاء)
         <span><Upload size={16}/> اختر ملفًا أو أكثر</span>
         <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.jpg,.jpeg,.png,.webp,.gif" onChange={event => setSelectedFiles(Array.from(event.target.files ?? []))}/>
-        <small>الحد الأقصى 20 MB لكل ملف.</small>
+        <small>الحد الأقصى 20 MB لكل ملف. الملفات الجديدة تُحفظ مرة واحدة في المكتبة المركزية.</small>
         {selectedFiles.length > 0 && <em>{selectedFiles.map(file => file.name).join('، ')}</em>}
       </label>
       <div className="session-form-actions"><button className="gold-btn" type="submit" disabled={saving || cohorts.length === 0}>{saving ? 'جارٍ الحفظ...' : editingId ? 'حفظ التعديلات' : 'نشر اللقاء'}</button><button type="button" className="outline-btn" onClick={resetForm}>إلغاء</button></div>
@@ -333,6 +369,7 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
             <p className="session-time"><Clock size={15}/>{session.ends_at ? 'إلى: ' + displayDate(session.ends_at) : 'وقت نهاية اللقاء غير محدد بعد'}</p>
             {session.location_or_link && <p className="session-location"><MapPin size={15}/><span>{session.location_or_link}</span></p>}
             {session.notes && <div className="session-notes">{session.notes.split(/(https?:\/\/[^\s]+)/g).map((part, index) => /^https?:\/\//.test(part) ? <a key={index} href={part} target="_blank" rel="noreferrer">{part} <LinkIcon size={12}/></a> : <span key={index}>{part}</span>)}</div>}
+            {libraryLinks.filter(link => link.session_id === session.id).length > 0 && <div className="session-attachments"><strong><Paperclip size={14}/> ملفات من المكتبة</strong>{libraryLinks.filter(link => link.session_id === session.id).map(link => <div className="session-attachment" key={link.id}><FileText size={16}/><span>{link.item.title}<small>{link.item.file_size ? (link.item.file_size / (1024 * 1024)).toFixed(2) + ' MB' : 'ملف من المكتبة'}</small></span><button type="button" onClick={() => void openLibraryItem(link.item)} aria-label="فتح الملف"><Download size={15}/></button>{canManage && <button type="button" onClick={() => void unlinkLibraryItem(link)} aria-label="إزالة من اللقاء"><Trash2 size={14}/></button>}</div>)}</div>}
             {attachments.filter(file => file.session_id === session.id).length > 0 && <div className="session-attachments">
               <strong><Paperclip size={14}/> الملفات المرفقة</strong>
               {attachments.filter(file => file.session_id === session.id).map(file => <div className="session-attachment" key={file.id}>
