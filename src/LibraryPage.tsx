@@ -22,7 +22,7 @@ export default function LibraryPage({role}:{role:'super_admin'|'admin'|'trainee'
  const load=useCallback(async()=>{
   if(!supabase){setError('تعذر الاتصال بقاعدة البيانات.');setLoading(false);return}
   setLoading(true);setError('')
-  const {data,error}=await supabase.from('library_items').select('id,title,description,item_type,file_path,external_url,is_core,cohort_id,published,created_at').order('created_at',{ascending:false})
+  const {data,error}=await supabase.from('library_items').select('id,title,description,item_type,file_path,external_url,is_core,cohort_id,published,created_at,mime_type,file_size').order('created_at',{ascending:false})
   if(error)setError('تعذر تحميل المكتبة: '+error.message)
   setItems((data??[]) as LibraryItem[]);setLoading(false)
  },[])
