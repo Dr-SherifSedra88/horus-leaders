@@ -110,7 +110,7 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
     if (sessionError) setError('تعذر تحميل اللقاءات: ' + sessionError.message)
     const loadedSessions = (sessionData ?? []) as Session[]
     setSessions(loadedSessions)
-    const { data: libraryData, error: libraryError } = await supabase.from('library_items').select('id,title,description,file_path,external_url,file_size,mime_type,published').order('title', { ascending: true })
+    const { data: libraryData, error: libraryError } = await supabase.from('library_items').select('id,title,description,file_path,external_url,file_size,mime_type,published').eq('published', true).order('title', { ascending: true })
     if (libraryError) setError('تم تحميل اللقاءات، لكن تعذر تحميل ملفات المكتبة: ' + libraryError.message)
     setLibraryOptions((libraryData ?? []) as LibraryItem[])
     if (loadedSessions.length) {
