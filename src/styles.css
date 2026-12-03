@@ -185,3 +185,15 @@
 .library-item-actions button{width:31px;height:31px;display:grid;place-items:center;border:1px solid #e9edf3;border-radius:8px;background:#fff;color:#63718a}
 .library-item-actions button:hover{background:#f8f5ed;color:#8b6c34}
 @media(max-width:650px){.library-heading{flex-direction:column}.library-toolbar{grid-template-columns:1fr 1fr}.library-search{grid-column:1/-1}.library-toolbar>.gold-btn{grid-column:1/-1}.library-item{flex-wrap:wrap;gap:9px}.library-item-info{width:calc(100% - 55px);flex:initial}.library-status{margin-right:49px}.library-item-actions{margin-right:auto}.library-form-actions{flex-wrap:wrap}.library-form-actions button{flex:1}}
+
+
+/* Session attachments selected from the shared library */
+.session-library-picker{display:grid;gap:9px;padding:13px;background:#fbfcfe;border:1px solid #e5eaf1;border-radius:11px}
+.session-library-picker>strong{font-size:11px;color:#293750}
+.session-library-picker>p{margin:0;font-size:10px;color:#7b8799;line-height:1.7}
+.session-library-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.session-library-options label{display:flex;align-items:center;gap:9px;padding:9px;background:#fff;border:1px solid #e8edf3;border-radius:9px;min-width:0}
+.session-library-options input{accent-color:#a88442;flex-shrink:0}
+.session-library-options label>span{display:grid;gap:3px;font-size:10px;color:#33415a;overflow-wrap:anywhere}
+.session-library-options small{font-size:9px;color:#8994a5;font-weight:400}
+@media(max-width:600px){.session-library-options{grid-template-columns:1fr}}
