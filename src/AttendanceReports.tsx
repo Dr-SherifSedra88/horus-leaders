@@ -99,14 +99,14 @@ export default function AttendanceReports() {
         if (status === 'present') { summary.present++; summary.decided++ }
         else if (status === 'late') { summary.late++; summary.decided++; summary.lateMinutes += Math.max(0, Number(record?.late_minutes || 0)) }
         else if (status === 'absent') { summary.absent++; summary.decided++ }
-        else if (status === 'excused') { summary.excused++; summary.decided++ }
+        else if (status === 'excused') { summary.excused++ }
         else summary.pending++
         detailRows.push({
           traineeId: trainee.id, trainee: profileMap.get(trainee.id) || 'متدرب بدون اسم',
           sessionId: session.id, session: session.title, date: dateText(session.starts_at),
           status: status === 'pending' ? 'لم يسجل - Pending' : statusNames[status] || status,
           late: record?.late_minutes || 0,
-          excuseType: record?.excuse_emergency ? 'ظرف طارئ' : record?.excuse_reason || status === 'excused' ? 'بلاغ عادي / عذر' : '—',
+          excuseType: record?.excuse_emergency ? 'ظرف طارئ' : (record?.excuse_reason || status === 'excused') ? 'بلاغ عادي / عذر' : '—',
           excuseReason: record?.excuse_reason || '—',
           recordedAt: dateTimeText(record?.recorded_at),
           arrivalAt: dateTimeText(record?.arrival_at || record?.checkin_at)
