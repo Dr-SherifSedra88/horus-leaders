@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, FileSpreadsheet, FileText, RefreshCw } from 'lucide-react'
+import { FileSpreadsheet, FileText, RefreshCw } from 'lucide-react'
 import { supabase } from './supabase'
 
 type Cohort = { id: string; name: string; year: number }
