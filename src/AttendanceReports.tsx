@@ -30,6 +30,8 @@ export default function AttendanceReports() {
   const [cohortId, setCohortId] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  // null means all trainees; an empty array means none; otherwise only checked trainees are included.
+  const [selectedTraineeIds, setSelectedTraineeIds] = useState<string[] | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
   const [summaries, setSummaries] = useState<Summary[]>([])
   const [details, setDetails] = useState<Detail[]>([])
@@ -121,10 +123,13 @@ export default function AttendanceReports() {
 
   useEffect(() => { if (cohortId) void loadReport() }, [cohortId, loadReport])
 
-  const totals = useMemo(() => summaries.reduce((acc, row) => ({
+  const reportSummaries = useMemo(() => selectedTraineeIds === null ? summaries : summaries.filter(row => selectedTraineeIds.includes(row.traineeId)), [summaries, selectedTraineeIds])
+  const reportDetails = useMemo(() => selectedTraineeIds === null ? details : details.filter(row => selectedTraineeIds.includes(row.traineeId)), [details, selectedTraineeIds])
+
+  const totals = useMemo(() => reportSummaries.reduce((acc, row) => ({
     present: acc.present + row.present, late: acc.late + row.late, absent: acc.absent + row.absent,
     excused: acc.excused + row.excused, pending: acc.pending + row.pending, lateMinutes: acc.lateMinutes + row.lateMinutes
-  }), { present: 0, late: 0, absent: 0, excused: 0, pending: 0, lateMinutes: 0 }), [summaries])
+  }), { present: 0, late: 0, absent: 0, excused: 0, pending: 0, lateMinutes: 0 }), [reportSummaries])
 
   function exportExcel() {
     const summary = [
@@ -132,13 +137,13 @@ export default function AttendanceReports() {
       ['الدفعة', selectedCohort?.name || '', 'الفترة من', from || 'كل الفترات', 'إلى', to || 'كل الفترات'],
       [],
       ['المتدرب', 'حضور', 'تأخير', 'غياب بدون عذر', 'غياب بعذر', 'حالات معلقة', 'إجمالي دقائق التأخير', 'نسبة الحضور %'],
-      ...summaries.map(row => [row.trainee, row.present, row.late, row.absent, row.excused, row.pending, row.lateMinutes, row.attendanceRate])
+      ...reportSummaries.map(row => [row.trainee, row.present, row.late, row.absent, row.excused, row.pending, row.lateMinutes, row.attendanceRate])
     ]
     const detail = [
       ['المتدرب', 'اللقاء', 'التاريخ', 'الحالة', 'دقائق التأخير', 'نوع العذر', 'سبب العذر', 'وقت التسجيل', 'وقت الوصول'],
-      ...details.map(row => [row.trainee, row.session, row.date, row.status, row.late, row.excuseType, row.excuseReason, row.recordedAt, row.arrivalAt])
+      ...reportDetails.map(row => [row.trainee, row.session, row.date, row.status, row.late, row.excuseType, row.excuseReason, row.recordedAt, row.arrivalAt])
     ]
-    const totalsSheet = [['المؤشر', 'الإجمالي'], ['حاضر', totals.present], ['متأخر', totals.late], ['غائب بدون عذر', totals.absent], ['غائب بعذر', totals.excused], ['معلق / Pending', totals.pending], ['دقائق التأخير', totals.lateMinutes], ['عدد المتدربين', summaries.length], ['عدد اللقاءات', sessions.length]]
+    const totalsSheet = [['المؤشر', 'الإجمالي'], ['حاضر', totals.present], ['متأخر', totals.late], ['غائب بدون عذر', totals.absent], ['غائب بعذر', totals.excused], ['معلق / Pending', totals.pending], ['دقائق التأخير', totals.lateMinutes], ['عدد المتدربين', reportSummaries.length], ['عدد اللقاءات', sessions.length]]
     const xml = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>' +
       '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
       makeWorksheet('ملخص المتدربين', summary) + makeWorksheet('تفاصيل اللقاءات', detail) + makeWorksheet('الإجماليات', totalsSheet) + '</Workbook>'
@@ -151,9 +156,11 @@ export default function AttendanceReports() {
   function exportPdf() {
     const popup = window.open('', '_blank')
     if (!popup) { setError('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.'); return }
-    const summaryRowsHtml = summaries.map(row => '<tr><td>' + escapeXml(row.trainee) + '</td><td>' + row.present + '</td><td>' + row.late + '</td><td>' + row.absent + '</td><td>' + row.excused + '</td><td>' + row.pending + '</td><td>' + row.lateMinutes + '</td><td>' + (row.decided ? row.attendanceRate + '%' : '—') + '</td></tr>').join('')
-    const rows = details.map(row => '<tr><td>' + escapeXml(row.trainee) + '</td><td>' + escapeXml(row.session) + '</td><td>' + escapeXml(row.date) + '</td><td>' + escapeXml(row.status) + '</td><td>' + row.late + '</td><td>' + escapeXml(row.excuseReason) + '</td></tr>').join('')
-    popup.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير الحضور والغياب</title><style>body{font-family:Arial,Tahoma,sans-serif;padding:24px;color:#172033}h1{font-size:22px}p{color:#596579}.stats{display:flex;gap:18px;flex-wrap:wrap;margin:18px 0}.stats span{border:1px solid #ddd;padding:8px 12px;border-radius:8px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #cfd5df;padding:7px;text-align:right}th{background:#f0f2f5} @media print{button{display:none}body{padding:0}@page{size:landscape;margin:12mm}}</style></head><body><h1>مجموعة حورس البحرية – تقرير الحضور والغياب</h1><p>الدفعة: ' + escapeXml(selectedCohort?.name || '') + ' | الفترة: ' + escapeXml(from || 'كل الفترات') + ' إلى ' + escapeXml(to || 'كل الفترات') + '</p><div class="stats"><span>حاضر: ' + totals.present + '</span><span>متأخر: ' + totals.late + '</span><span>غائب بدون عذر: ' + totals.absent + '</span><span>غائب بعذر: ' + totals.excused + '</span><span>معلق: ' + totals.pending + '</span><span>دقائق التأخير: ' + totals.lateMinutes + '</span></div><h2>ملخص المتدربين</h2><table><thead><tr><th>المتدرب</th><th>حضور</th><th>تأخير</th><th>غياب بدون عذر</th><th>غياب بعذر</th><th>معلق</th><th>دقائق التأخير</th><th>نسبة الحضور</th></tr></thead><tbody>' + summaryRowsHtml + '</tbody></table><h2>تفاصيل اللقاءات</h2><table><thead><tr><th>المتدرب</th><th>اللقاء</th><th>التاريخ</th><th>الحالة</th><th>دقائق التأخير</th><th>سبب العذر</th></tr></thead><tbody>' + rows + '</tbody></table><script>window.onload=()=>window.print()</script></body></html>')
+    const summaryRowsHtml = reportSummaries.map(row => '<tr><td>' + escapeXml(row.trainee) + '</td><td>' + row.present + '</td><td>' + row.late + '</td><td>' + row.absent + '</td><td>' + row.excused + '</td><td>' + row.pending + '</td><td>' + row.lateMinutes + '</td><td>' + (row.decided ? row.attendanceRate + '%' : '—') + '</td></tr>').join('')
+    const rows = reportDetails.map(row => '<tr><td>' + escapeXml(row.trainee) + '</td><td>' + escapeXml(row.session) + '</td><td>' + escapeXml(row.date) + '</td><td>' + escapeXml(row.status) + '</td><td>' + row.late + '</td><td>' + escapeXml(row.excuseReason) + '</td></tr>').join('')
+    const generatedAt = new Date().toLocaleString('ar-EG')
+    const reportPeriod = (from ? dateText(from) : 'كل الفترات') + ' – ' + (to ? dateText(to) : 'حتى الآن')
+    popup.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير الحضور والغياب</title><style>*{box-sizing:border-box}body{font-family:Arial,Tahoma,sans-serif;color:#172033;font-size:11px;line-height:1.65;margin:0}.print-header{position:fixed;top:-25mm;right:0;left:0;height:22mm;border-bottom:2px solid #b18a43;padding:0 0 7px;display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{display:flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38px;border:2px solid #b18a43;border-radius:50%;display:grid;place-items:center;color:#b18a43;font-size:17px;font-weight:bold}.brand-name{font-size:16px;font-weight:800;color:#172b4d}.brand-sub{font-size:10px;color:#8a6a32}.header-tag{text-align:left;color:#8a6a32;font-size:10px;font-weight:bold}.print-footer{position:fixed;bottom:-12mm;right:0;left:0;border-top:1px solid #d8c69f;padding-top:5px;display:flex;justify-content:space-between;color:#667085;font-size:9px}.page-number:after{content:counter(page)}h1{font-size:19px;color:#172b4d;margin:0 0 5px}h2{font-size:13px;color:#172b4d;margin:18px 0 8px;padding-right:8px;border-right:3px solid #b18a43}.report-intro{margin:0 0 13px;color:#596579}.meta{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.meta span{background:#f7f5ef;border:1px solid #e8dfca;border-radius:6px;padding:6px 9px}.stats{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 18px}.stats span{border:1px solid #d8c69f;border-radius:7px;padding:6px 9px;background:#fcfbf8}table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:12px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #d6dbe3;padding:6px;text-align:right}th{background:#f0eee8;color:#34445d}tbody tr:nth-child(even){background:#fafbfc}.generated{text-align:left;color:#7a8494;font-size:9px;margin-top:10px}@page{size:landscape;margin:34mm 12mm 18mm}@media screen{body{padding:30px}.print-header{position:static;margin-bottom:18px}.print-footer{position:static;margin-top:20px}}@media print{body{padding:0}.print-header{position:fixed}.print-footer{position:fixed}}</style></head><body><header class="print-header"><div class="brand"><div class="brand-mark">ح</div><div><div class="brand-name">مجموعة حورس البحرية</div><div class="brand-sub">قطاع إعداد قادة</div></div></div><div class="header-tag">تقرير إداري رسمي<br/>الحضور والغياب</div></header><main><h1>تقرير الحضور والغياب</h1><p class="report-intro">ملخص متابعة انتظام المتدربين وسجل الحضور والتأخير والغياب خلال الفترة المحددة.</p><div class="meta"><span><b>الدفعة:</b> ' + escapeXml(selectedCohort?.name || '') + '</span><span><b>الفترة:</b> ' + escapeXml(reportPeriod) + '</span><span><b>عدد اللقاءات:</b> ' + sessions.length + '</span><span><b>عدد المتدربين:</b> ' + reportSummaries.length + '</span></div><div class="stats"><span>حاضر: ' + totals.present + '</span><span>متأخر: ' + totals.late + '</span><span>غائب بدون عذر: ' + totals.absent + '</span><span>غائب بعذر: ' + totals.excused + '</span><span>معلق: ' + totals.pending + '</span><span>دقائق التأخير: ' + totals.lateMinutes + '</span></div><h2>ملخص المتدربين</h2><table><thead><tr><th>المتدرب</th><th>حضور</th><th>تأخير</th><th>غياب بدون عذر</th><th>غياب بعذر</th><th>معلق</th><th>دقائق التأخير</th><th>نسبة الحضور</th></tr></thead><tbody>' + summaryRowsHtml + '</tbody></table><h2>تفاصيل اللقاءات</h2><table><thead><tr><th>المتدرب</th><th>اللقاء</th><th>التاريخ</th><th>الحالة</th><th>دقائق التأخير</th><th>سبب العذر</th></tr></thead><tbody>' + rows + '</tbody></table><p class="generated">تاريخ ووقت استخراج التقرير: ' + escapeXml(generatedAt) + '</p></main><footer class="print-footer"><span>مجموعة حورس البحرية – قطاع إعداد قادة</span><span>صفحة <b class="page-number"></b></span></footer><script>window.onload=()=>window.print()</script></body></html>')
     popup.document.close()
   }
 
@@ -165,14 +172,30 @@ export default function AttendanceReports() {
       <label>إلى تاريخ<input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)}/></label>
       <button className="gold-btn" onClick={() => void loadReport()} disabled={loading || !cohortId}>عرض التقرير</button>
     </div>
+    {loaded && summaries.length > 0 && <div className="attendance-report-trainee-filter">
+      <div className="attendance-report-filter-title"><strong>اختيار المتدربين</strong><span>اترك «الكل» محددًا لعرض تقرير الدفعة بالكامل، أو اختر اسمًا واحدًا أو أكثر.</span></div>
+      <label className="attendance-report-select-all"><input type="checkbox" checked={selectedTraineeIds === null} onChange={event => setSelectedTraineeIds(event.target.checked ? null : [])}/> كل المتدربين</label>
+      <div className="attendance-report-trainee-list">
+        {summaries.map(row => <label key={row.traineeId}><input type="checkbox" checked={selectedTraineeIds === null || selectedTraineeIds.includes(row.traineeId)} onChange={event => {
+          if (event.target.checked) {
+            const next = selectedTraineeIds === null ? summaries.map(item => item.traineeId) : [...selectedTraineeIds, row.traineeId]
+            setSelectedTraineeIds(next.length === summaries.length ? null : next)
+          } else {
+            const current = selectedTraineeIds === null ? summaries.map(item => item.traineeId) : selectedTraineeIds
+            setSelectedTraineeIds(current.filter(id => id !== row.traineeId))
+          }
+        }}/>{row.trainee}</label>)}
+      </div>
+      <small>المحدد: {reportSummaries.length} من {summaries.length} متدرب</small>
+    </div>}
     {error && <div className="notice">{error}</div>}
     {loading ? <div className="admin-empty">جارٍ تجهيز التقرير...</div> : loaded && !sessions.length ? <div className="admin-empty">لا توجد لقاءات في الفترة المحددة.</div> : loaded ? <>
       <div className="attendance-report-stats">
         <div><small>حاضر</small><strong>{totals.present}</strong></div><div><small>متأخر</small><strong>{totals.late}</strong></div><div><small>غياب بدون عذر</small><strong>{totals.absent}</strong></div><div><small>غياب بعذر</small><strong>{totals.excused}</strong></div><div><small>معلق / Pending</small><strong>{totals.pending}</strong></div><div><small>دقائق التأخير</small><strong>{totals.lateMinutes}</strong></div>
       </div>
-      <div className="attendance-report-actions"><button className="gold-btn" onClick={exportPdf} disabled={!details.length}><FileText size={16}/> تصدير PDF / طباعة</button><button className="outline-btn" onClick={exportExcel} disabled={!details.length}><FileSpreadsheet size={16}/> تصدير Excel</button></div>
-      <div className="attendance-report-table-wrap"><h3>ملخص المتدربين</h3><table className="attendance-report-table"><thead><tr><th>المتدرب</th><th>حضور</th><th>تأخير</th><th>غياب بدون عذر</th><th>غياب بعذر</th><th>معلق</th><th>دقائق التأخير</th><th>نسبة الحضور</th></tr></thead><tbody>{summaries.map(row => <tr key={row.traineeId}><td>{row.trainee}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td>{row.excused}</td><td>{row.pending}</td><td>{row.lateMinutes}</td><td>{row.decided ? row.attendanceRate + '%' : '—'}</td></tr>)}</tbody></table></div>
-      <div className="attendance-report-table-wrap"><h3>تفاصيل اللقاءات</h3><table className="attendance-report-table"><thead><tr><th>المتدرب</th><th>اللقاء</th><th>التاريخ</th><th>الحالة</th><th>دقائق التأخير</th><th>سبب العذر</th></tr></thead><tbody>{details.map((row, index) => <tr key={row.sessionId + row.traineeId + index}><td>{row.trainee}</td><td>{row.session}</td><td>{row.date}</td><td>{row.status}</td><td>{row.late}</td><td>{row.excuseReason}</td></tr>)}</tbody></table></div>
+      <div className="attendance-report-actions"><button className="gold-btn" onClick={exportPdf} disabled={!reportDetails.length}><FileText size={16}/> تصدير PDF / طباعة</button><button className="outline-btn" onClick={exportExcel} disabled={!reportDetails.length}><FileSpreadsheet size={16}/> تصدير Excel</button></div>
+      <div className="attendance-report-table-wrap"><h3>{reportSummaries.length === 1 ? 'ملخص المتدرب' : 'ملخص المتدربين'}</h3><table className="attendance-report-table"><thead><tr><th>المتدرب</th><th>حضور</th><th>تأخير</th><th>غياب بدون عذر</th><th>غياب بعذر</th><th>معلق</th><th>دقائق التأخير</th><th>نسبة الحضور</th></tr></thead><tbody>{reportSummaries.map(row => <tr key={row.traineeId}><td>{row.trainee}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td>{row.excused}</td><td>{row.pending}</td><td>{row.lateMinutes}</td><td>{row.decided ? row.attendanceRate + '%' : '—'}</td></tr>)}</tbody></table></div>
+      <div className="attendance-report-table-wrap"><h3>{reportSummaries.length === 1 ? 'تفاصيل لقاءات المتدرب' : 'تفاصيل اللقاءات'}</h3><table className="attendance-report-table"><thead><tr><th>المتدرب</th><th>اللقاء</th><th>التاريخ</th><th>الحالة</th><th>دقائق التأخير</th><th>سبب العذر</th></tr></thead><tbody>{reportDetails.map((row, index) => <tr key={row.sessionId + row.traineeId + index}><td>{row.trainee}</td><td>{row.session}</td><td>{row.date}</td><td>{row.status}</td><td>{row.late}</td><td>{row.excuseReason}</td></tr>)}</tbody></table></div>
     </> : <div className="admin-empty">اختر الدفعة والفترة ثم اضغط «عرض التقرير».</div>}
   </section>
 }
