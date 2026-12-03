@@ -218,3 +218,14 @@
 .google-auth-panel p{margin:0;color:#77849a;font-size:11px;line-height:1.8;text-align:center}
 .google-auth-button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;border:1px solid #dfe4eb;border-radius:10px;background:#fff;color:#27344b;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
 .google-auth-button:hover{background:#f9fafc;border-color:#cbd3df}
+
+
+/* Authentication method tabs */
+.auth-method-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:5px;margin:0 0 17px;background:#f3f5f8;border:1px solid #e8edf3;border-radius:12px}
+.auth-method-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 10px;border:1px solid transparent;border-radius:9px;background:transparent;color:#66738a;font:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:all .15s}
+.auth-method-tabs button.active{background:#fff;border-color:#e5dfd1;color:#26344c;box-shadow:0 2px 7px #18243a0c}
+.google-g{display:inline-grid;place-items:center;width:19px;height:19px;border:1px solid #e5e8ed;border-radius:50%;background:#fff;color:#4285f4;font-family:Arial,sans-serif;font-size:13px;font-weight:800}
+.google-auth-panel{display:grid;gap:14px;margin:0 0 15px}
+.google-auth-panel p{margin:0;color:#77849a;font-size:11px;line-height:1.8;text-align:center}
+.google-auth-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;padding:10px 14px;border:1px solid #dfe4ec;border-radius:10px;background:#fff;color:#253149;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
+.google-auth-btn:hover{background:#f8f9fb;border-color:#cbd3df}
