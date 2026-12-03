@@ -19,6 +19,7 @@ export default function App() {
   const [menu,setMenu] = useState(false)
   const [showLogin,setShowLogin] = useState(false)
   const [authMode,setAuthMode] = useState<'login'|'register'|'forgot'|'reset'>('login')
+  const [authMethod,setAuthMethod] = useState<'google'|'email'>('email')
   const [authTab,setAuthTab] = useState<'google'|'email'>('email')
   const [fullName,setFullName] = useState('')
   const [email,setEmail] = useState('')
@@ -140,6 +141,7 @@ export default function App() {
 
   function openAuth(register = false) {
     setAuthMode(register ? 'register' : 'login')
+    setAuthMethod('email')
     setNotice('')
     setPassword('')
     setShowLogin(true)
