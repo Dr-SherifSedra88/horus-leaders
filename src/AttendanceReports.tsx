@@ -30,8 +30,8 @@ export default function AttendanceReports() {
   const [cohortId, setCohortId] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  // Empty selection means all trainees; otherwise only checked trainees are included.
-  const [selectedTraineeIds, setSelectedTraineeIds] = useState<string[]>([])
+  // null means all trainees; an empty array means none; otherwise only checked trainees are included.
+  const [selectedTraineeIds, setSelectedTraineeIds] = useState<string[] | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
   const [summaries, setSummaries] = useState<Summary[]>([])
   const [details, setDetails] = useState<Detail[]>([])
@@ -123,8 +123,8 @@ export default function AttendanceReports() {
 
   useEffect(() => { if (cohortId) void loadReport() }, [cohortId, loadReport])
 
-  const reportSummaries = useMemo(() => selectedTraineeIds.length ? summaries.filter(row => selectedTraineeIds.includes(row.traineeId)) : summaries, [summaries, selectedTraineeIds])
-  const reportDetails = useMemo(() => selectedTraineeIds.length ? details.filter(row => selectedTraineeIds.includes(row.traineeId)) : details, [details, selectedTraineeIds])
+  const reportSummaries = useMemo(() => selectedTraineeIds === null ? summaries : summaries.filter(row => selectedTraineeIds.includes(row.traineeId)), [summaries, selectedTraineeIds])
+  const reportDetails = useMemo(() => selectedTraineeIds === null ? details : details.filter(row => selectedTraineeIds.includes(row.traineeId)), [details, selectedTraineeIds])
 
   const totals = useMemo(() => reportSummaries.reduce((acc, row) => ({
     present: acc.present + row.present, late: acc.late + row.late, absent: acc.absent + row.absent,
@@ -174,17 +174,15 @@ export default function AttendanceReports() {
     </div>
     {loaded && summaries.length > 0 && <div className="attendance-report-trainee-filter">
       <div className="attendance-report-filter-title"><strong>اختيار المتدربين</strong><span>اترك «الكل» محددًا لعرض تقرير الدفعة بالكامل، أو اختر اسمًا واحدًا أو أكثر.</span></div>
-      <label className="attendance-report-select-all"><input type="checkbox" checked={selectedTraineeIds.length === 0} onChange={() => setSelectedTraineeIds([])}/> كل المتدربين</label>
+      <label className="attendance-report-select-all"><input type="checkbox" checked={selectedTraineeIds === null} onChange={event => setSelectedTraineeIds(event.target.checked ? null : [])}/> كل المتدربين</label>
       <div className="attendance-report-trainee-list">
-        {summaries.map(row => <label key={row.traineeId}><input type="checkbox" checked={selectedTraineeIds.length === 0 || selectedTraineeIds.includes(row.traineeId)} onChange={event => {
-          if (selectedTraineeIds.length === 0) {
-            setSelectedTraineeIds(summaries.filter(item => item.traineeId !== row.traineeId).map(item => item.traineeId))
-          } else if (event.target.checked) {
-            const next = [...selectedTraineeIds, row.traineeId]
-            setSelectedTraineeIds(next.length === summaries.length ? [] : next)
+        {summaries.map(row => <label key={row.traineeId}><input type="checkbox" checked={selectedTraineeIds === null || selectedTraineeIds.includes(row.traineeId)} onChange={event => {
+          if (event.target.checked) {
+            const next = selectedTraineeIds === null ? summaries.map(item => item.traineeId) : [...selectedTraineeIds, row.traineeId]
+            setSelectedTraineeIds(next.length === summaries.length ? null : next)
           } else {
-            const next = selectedTraineeIds.filter(id => id !== row.traineeId)
-            setSelectedTraineeIds(next)
+            const current = selectedTraineeIds === null ? summaries.map(item => item.traineeId) : selectedTraineeIds
+            setSelectedTraineeIds(current.filter(id => id !== row.traineeId))
           }
         }}/>{row.trainee}</label>)}
       </div>
@@ -195,7 +193,7 @@ export default function AttendanceReports() {
       <div className="attendance-report-stats">
         <div><small>حاضر</small><strong>{totals.present}</strong></div><div><small>متأخر</small><strong>{totals.late}</strong></div><div><small>غياب بدون عذر</small><strong>{totals.absent}</strong></div><div><small>غياب بعذر</small><strong>{totals.excused}</strong></div><div><small>معلق / Pending</small><strong>{totals.pending}</strong></div><div><small>دقائق التأخير</small><strong>{totals.lateMinutes}</strong></div>
       </div>
-      <div className="attendance-report-actions"><button className="gold-btn" onClick={exportPdf} disabled={!reportDetails.length}><FileText size={16}/> تصدير PDF / طباعة</button><button className="outline-btn" onClick={exportExcel} disabled={!details.length}><FileSpreadsheet size={16}/> تصدير Excel</button></div>
+      <div className="attendance-report-actions"><button className="gold-btn" onClick={exportPdf} disabled={!reportDetails.length}><FileText size={16}/> تصدير PDF / طباعة</button><button className="outline-btn" onClick={exportExcel} disabled={!reportDetails.length}><FileSpreadsheet size={16}/> تصدير Excel</button></div>
       <div className="attendance-report-table-wrap"><h3>{reportSummaries.length === 1 ? 'ملخص المتدرب' : 'ملخص المتدربين'}</h3><table className="attendance-report-table"><thead><tr><th>المتدرب</th><th>حضور</th><th>تأخير</th><th>غياب بدون عذر</th><th>غياب بعذر</th><th>معلق</th><th>دقائق التأخير</th><th>نسبة الحضور</th></tr></thead><tbody>{reportSummaries.map(row => <tr key={row.traineeId}><td>{row.trainee}</td><td>{row.present}</td><td>{row.late}</td><td>{row.absent}</td><td>{row.excused}</td><td>{row.pending}</td><td>{row.lateMinutes}</td><td>{row.decided ? row.attendanceRate + '%' : '—'}</td></tr>)}</tbody></table></div>
       <div className="attendance-report-table-wrap"><h3>{reportSummaries.length === 1 ? 'تفاصيل لقاءات المتدرب' : 'تفاصيل اللقاءات'}</h3><table className="attendance-report-table"><thead><tr><th>المتدرب</th><th>اللقاء</th><th>التاريخ</th><th>الحالة</th><th>دقائق التأخير</th><th>سبب العذر</th></tr></thead><tbody>{reportDetails.map((row, index) => <tr key={row.sessionId + row.traineeId + index}><td>{row.trainee}</td><td>{row.session}</td><td>{row.date}</td><td>{row.status}</td><td>{row.late}</td><td>{row.excuseReason}</td></tr>)}</tbody></table></div>
     </> : <div className="admin-empty">اختر الدفعة والفترة ثم اضغط «عرض التقرير».</div>}
