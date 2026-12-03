@@ -205,7 +205,6 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
       return
     }
     const sessionId = result.data.id as string
-    const cohortId = result.data.cohort_id as string
     const uploadErrors: string[] = []
     const userResult = await supabase.auth.getUser()
     const { error: clearLinksError } = await supabase.from('session_library_links').delete().eq('session_id', sessionId)
