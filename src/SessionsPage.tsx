@@ -343,7 +343,18 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
       {editingId && !endsAt && <small className="notice">هذا لقاء قديم بدون وقت نهاية. يجب إدخال وقت النهاية قبل حفظ التعديلات.</small>}
       <label>المكان أو رابط اللقاء<input value={location} onChange={event => setLocation(event.target.value)} placeholder="عنوان المكان أو رابط Zoom / Google Meet"/></label>
       <label>الوصف والمواد التعليمية<textarea value={notes} onChange={event => setNotes(event.target.value)} rows={4} placeholder="اكتب وصف اللقاء، التعليمات، وروابط ملفات PDF أو الفيديوهات..."/></label>
-      <div className="session-library-picker"><strong>إضافة ملفات من المكتبة</strong><p>اختار الملفات الموجودة بالفعل؛ هتظهر في اللقاء من غير ما نرفع نسخة جديدة.</p>{libraryOptions.length === 0 ? <small>لا توجد ملفات متاحة في المكتبة حاليًا.</small> : <div className="session-library-options">{libraryOptions.map(item => <label key={item.id}><input type="checkbox" checked={selectedLibraryIds.includes(item.id)} onChange={event => setSelectedLibraryIds(current => event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id))}/><span>{item.title}<small>{item.file_size ? (item.file_size / (1024 * 1024)).toFixed(2) + ' MB' : 'رابط أو ملف'}</small></span></label>)}</div>}</div>
+      <div className="session-library-picker">
+        <div className="session-library-picker-heading"><strong>اختيار ملفات من المكتبة</strong><p>حدد الملفات التي تريد إرفاقها بهذا اللقاء. الملفات ستظل محفوظة في المكتبة دون إنشاء نسخة جديدة.</p></div>
+        {libraryOptions.length === 0 ? <small className="session-library-empty">لا توجد ملفات منشورة في المكتبة حاليًا.</small> : <div className="session-library-options">{libraryOptions.map(item => {
+          const fileType = item.mime_type?.split('/').pop()?.toUpperCase() || (item.external_url ? 'LINK' : item.title.split('.').pop()?.toUpperCase() || 'FILE')
+          const fileSize = item.file_size ? (item.file_size / (1024 * 1024)).toFixed(2) + ' MB' : item.external_url ? 'رابط خارجي' : 'الحجم غير محدد'
+          const isSelected = selectedLibraryIds.includes(item.id)
+          return <div className={`session-library-row${isSelected ? ' selected' : ''}`} key={item.id}>
+            <input id={`session-library-${item.id}`} type="checkbox" checked={isSelected} onChange={event => setSelectedLibraryIds(current => event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id))}/>
+            <label htmlFor={`session-library-${item.id}`} className="session-library-row-label"><span className="session-library-file-icon"><FileText size={19}/></span><span className="session-library-file-info"><strong>{item.title}</strong><small>{fileType} <i>•</i> {fileSize}</small>{item.description && <em>{item.description}</em>}</span><span className="session-library-check-hint">{isSelected ? 'تم الاختيار' : 'اختيار الملف'}</span></label>
+          </div>
+        })}</div>}
+      </div>
       <label className="session-file-picker">أو ارفع ملفًا جديدًا (سيُحفظ تلقائيًا في المكتبة ويرتبط بهذا اللقاء)
         <span><Upload size={16}/> اختر ملفًا أو أكثر</span>
         <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.jpg,.jpeg,.png,.webp,.gif" onChange={event => setSelectedFiles(Array.from(event.target.files ?? []))}/>
