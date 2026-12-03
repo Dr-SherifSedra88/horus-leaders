@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarCheck, CheckCircle2, Clock3, RefreshCw, Send, UserCheck, XCircle } from 'lucide-react'
 import { supabase } from './supabase'
+import AttendanceReports from './AttendanceReports'
 
 type Session = { id: string; cohort_id: string; title: string; starts_at: string; ends_at: string | null }
 type CheckinPhase = 'before' | 'open' | 'closed' | 'unconfigured'
@@ -293,5 +294,6 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
         })}
       </div>}
     </>}
+    {canManage && <AttendanceReports />}
   </section>
 }
