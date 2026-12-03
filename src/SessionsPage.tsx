@@ -346,7 +346,8 @@ export default function SessionsPage({ role }: { role: 'super_admin' | 'admin' |
       <div className="session-library-picker">
         <div className="session-library-picker-heading"><strong>اختيار ملفات من المكتبة</strong><p>حدد الملفات التي تريد إرفاقها بهذا اللقاء. الملفات ستظل محفوظة في المكتبة دون إنشاء نسخة جديدة.</p></div>
         {libraryOptions.length === 0 ? <small className="session-library-empty">لا توجد ملفات منشورة في المكتبة حاليًا.</small> : <div className="session-library-options">{libraryOptions.map(item => {
-          const fileType = item.mime_type?.split('/').pop()?.toUpperCase() || (item.external_url ? 'LINK' : item.title.split('.').pop()?.toUpperCase() || 'FILE')
+          const extension = item.title.includes('.') ? item.title.split('.').pop()!.toUpperCase() : ''
+          const fileType = extension || (item.external_url ? 'LINK' : 'FILE')
           const fileSize = item.file_size ? (item.file_size / (1024 * 1024)).toFixed(2) + ' MB' : item.external_url ? 'رابط خارجي' : 'الحجم غير محدد'
           const isSelected = selectedLibraryIds.includes(item.id)
           return <div className={`session-library-row${isSelected ? ' selected' : ''}`} key={item.id}>
