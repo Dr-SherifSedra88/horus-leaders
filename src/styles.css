@@ -206,3 +206,15 @@
 .session-library-file-info em{font-size:9px;color:#77849a;font-style:normal;line-height:1.6}
 .session-library-check-hint{font-size:9px;color:#98783e;white-space:nowrap}
 @media(max-width:600px){.session-library-picker{padding:12px}.session-library-row{padding:9px}.session-library-file-icon{width:32px;height:32px;flex-basis:32px}.session-library-check-hint{font-size:8px}}
+
+
+/* Login method tabs: Google OAuth and email/password */
+.auth-method-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;margin:0 0 18px;background:#f4f6f9;border-radius:12px}
+.auth-method-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid transparent;border-radius:9px;background:transparent;color:#758198;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.auth-method-tabs button.selected{background:#fff;border-color:#e8edf3;color:#1b2940;box-shadow:0 1px 5px #17243b12}
+.google-letter{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff;color:#4285f4;font-family:Arial,sans-serif;font-size:15px;font-weight:800;line-height:1}
+.email-tab-icon{font-size:17px;color:#9b7a3e;line-height:1}
+.google-auth-panel{display:grid;gap:14px}
+.google-auth-panel p{margin:0;color:#77849a;font-size:11px;line-height:1.8;text-align:center}
+.google-auth-button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;border:1px solid #dfe4eb;border-radius:10px;background:#fff;color:#27344b;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
+.google-auth-button:hover{background:#f9fafc;border-color:#cbd3df}
