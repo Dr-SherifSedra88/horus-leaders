@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useState } from 'react'
-import { CalendarCheck, CheckCircle2, Clock3, RefreshCw, Send, UserCheck, XCircle } from 'lucide-react'
+import { CalendarCheck, CheckCircle2, Clock3, FileBarChart, RefreshCw, Send, UserCheck, XCircle } from 'lucide-react'
 import { supabase } from './supabase'
 import AttendanceReports from './AttendanceReports'
 
@@ -34,6 +34,7 @@ const showTime = (value: string | null) => value
 
 export default function AttendancePage({ role }: { role: 'super_admin' | 'admin' | 'trainee' | null }) {
   const canManage = role === 'admin' || role === 'super_admin'
+  const [attendanceView, setAttendanceView] = useState<'register' | 'reports'>('register')
   const [sessions, setSessions] = useState<Session[]>([])
   const [sessionId, setSessionId] = useState('')
   const [members, setMembers] = useState<Member[]>([])
@@ -211,11 +212,15 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
   return <section className="attendance-page">
     <div className="attendance-heading">
       <div><div className="page-icon"><CalendarCheck size={27}/></div><span className="eyebrow">HORUS LEADERS · ATTENDANCE</span><h1>الحضور والغياب</h1><p>تسجيل الوصول، مراجعة الأعذار، ومتابعة دقائق التأخير.</p></div>
-      <button className="outline-btn attendance-refresh" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15}/> تحديث</button>
+      {(!canManage || attendanceView === 'register') && <button className="outline-btn attendance-refresh" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15}/> تحديث</button>}
     </div>
     {error && <div className="notice">{error}</div>}
     {success && <div className="attendance-success">{success}</div>}
-    {loading ? <div className="admin-empty">جارٍ تحميل اللقاءات...</div> : !sessions.length ? <div className="admin-empty">لا توجد لقاءات متاحة حتى الآن.</div> : <>
+    {canManage && <nav className="attendance-view-tabs" aria-label="التنقل داخل الحضور والغياب">
+      <button type="button" className={attendanceView === 'register' ? 'active' : ''} onClick={() => setAttendanceView('register')}><CalendarCheck size={16}/> تسجيل الحضور</button>
+      <button type="button" className={attendanceView === 'reports' ? 'active' : ''} onClick={() => setAttendanceView('reports')}><FileBarChart size={16}/> تقارير الحضور والغياب</button>
+    </nav>}
+    {canManage && attendanceView === 'reports' ? <AttendanceReports /> : loading ? <div className="admin-empty">جارٍ تحميل اللقاءات...</div> : !sessions.length ? <div className="admin-empty">لا توجد لقاءات متاحة حتى الآن.</div> : <>
       <label className="attendance-session-select">اختر اللقاء
         <select value={sessionId} onChange={event => setSessionId(event.target.value)}>
           {sessions.map(session => <option key={session.id} value={session.id}>{session.title} · {showTime(session.starts_at)}</option>)}
@@ -294,7 +299,6 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
         })}
       </div>}
     </>}
-    {canManage && <AttendanceReports />}
   </section>
 }
 

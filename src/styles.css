@@ -258,3 +258,16 @@
 .attendance-report-trainee-list input{width:15px;height:15px;margin:0;accent-color:#a98237;flex-shrink:0}
 .attendance-report-select-all{font-weight:700!important;color:#8a6b35!important}
 .attendance-report-trainee-filter>small{font-size:10px;color:#77849a}
+
+
+/* Internal navigation between attendance registration and reports */
+.attendance-view-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px;background:#f3f5f8;border:1px solid #e8edf3;border-radius:12px}
+.attendance-view-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:43px;padding:9px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#68758a;font:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.attendance-view-tabs button.active{background:#fff;border-color:#e5dfd1;color:#24334c;box-shadow:0 2px 7px #18243a0c}
+@media(max-width:600px){.attendance-view-tabs{grid-template-columns:1fr}.attendance-view-tabs button{justify-content:flex-start}}
+
+
+/* Attendance tab active/inactive navy-gold contrast */
+.attendance-view-tabs button{background:#d8b66d;border:1px solid #101d35;color:#101d35}
+.attendance-view-tabs button.active{background:#101d35;border-color:#d8b66d;color:#d8b66d;box-shadow:0 2px 7px #17243b18}
+.attendance-view-tabs button:hover{filter:brightness(.97)}
