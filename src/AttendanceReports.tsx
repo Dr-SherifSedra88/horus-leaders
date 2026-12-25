@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FileSpreadsheet, FileText, RefreshCw } from 'lucide-react'
 import { supabase } from './supabase'
 
@@ -175,19 +175,28 @@ export default function AttendanceReports() {
       <button className="gold-btn" onClick={() => void loadReport()} disabled={loading || !cohortId}>عرض التقرير</button>
     </div>
     {loaded && summaries.length > 0 && <div className="attendance-report-trainee-filter">
-      <div className="attendance-report-filter-title"><strong>اختيار المتدربين</strong><span>اترك «الكل» محددًا لعرض تقرير الدفعة بالكامل، أو اختر اسمًا واحدًا أو أكثر.</span></div>
-      <label className="attendance-report-select-all"><input type="checkbox" checked={selectedTraineeIds === null} onChange={event => setSelectedTraineeIds(event.target.checked ? null : [])}/> كل المتدربين</label>
-      <div className="attendance-report-trainee-list">
-        {summaries.map(row => <label key={row.traineeId}><input type="checkbox" checked={selectedTraineeIds === null || selectedTraineeIds.includes(row.traineeId)} onChange={event => {
-          if (event.target.checked) {
-            const next = selectedTraineeIds === null ? summaries.map(item => item.traineeId) : [...selectedTraineeIds, row.traineeId]
-            setSelectedTraineeIds(next.length === summaries.length ? null : next)
-          } else {
-            const current = selectedTraineeIds === null ? summaries.map(item => item.traineeId) : selectedTraineeIds
-            setSelectedTraineeIds(current.filter(id => id !== row.traineeId))
-          }
-        }}/>{row.trainee}</label>)}
-      </div>
+      <div className="attendance-report-filter-title"><strong>اختيار المتدربين</strong><span>اختر متدربًا واحدًا أو أكثر لعرض تقريرهم.</span></div>
+      <details className="attendance-report-trainee-dropdown">
+        <summary>{selectedTraineeIds === null ? 'كل المتدربين' : `تم اختيار ${selectedTraineeIds.length} من ${summaries.length} متدرب`}</summary>
+        <div className="attendance-report-trainee-list">
+          <label className="attendance-report-select-all">
+            <input type="checkbox" checked={selectedTraineeIds === null} onChange={event => setSelectedTraineeIds(event.target.checked ? null : [])}/>
+            <strong>اختيار كل المتدربين</strong>
+          </label>
+          {summaries.map(row => <label className="attendance-report-trainee-option" key={row.traineeId}>
+            <input type="checkbox" checked={selectedTraineeIds === null || selectedTraineeIds.includes(row.traineeId)} onChange={event => {
+              if (event.target.checked) {
+                const next = selectedTraineeIds === null ? summaries.map(item => item.traineeId) : [...selectedTraineeIds, row.traineeId]
+                setSelectedTraineeIds(next.length === summaries.length ? null : next)
+              } else {
+                const current = selectedTraineeIds === null ? summaries.map(item => item.traineeId) : selectedTraineeIds
+                setSelectedTraineeIds(current.filter(id => id !== row.traineeId))
+              }
+            }}/>
+            {row.trainee}
+          </label>)}
+        </div>
+      </details>
       <small>المحدد: {reportSummaries.length} من {summaries.length} متدرب</small>
     </div>}
     {error && <div className="notice">{error}</div>}
@@ -201,3 +210,4 @@ export default function AttendanceReports() {
     </> : <div className="admin-empty">اختر الدفعة والفترة ثم اضغط «عرض التقرير».</div>}
   </section>
 }
+
