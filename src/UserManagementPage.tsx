@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { RefreshCw, Search, ShieldCheck, Users, History, UserCog, UserCheck, UserX } from 'lucide-react'
+import { RefreshCw, Search, ShieldCheck, Users, History, UserCog, UserCheck, UserX, ChevronDown } from 'lucide-react'
 import { supabase } from './supabase'
 
 type Role = 'super_admin' | 'admin' | 'trainee'
@@ -109,14 +109,17 @@ export default function UserManagementPage() {
           <div className="trainee-info"><strong>{account.full_name || 'بدون اسم'}</strong><span>{account.email || 'لا يوجد بريد مسجل'}</span><small>تاريخ التسجيل: {new Date(account.created_at).toLocaleDateString('ar-EG')}</small></div>
           <span className={'user-role-chip role-' + account.role}>{roleLabel[account.role]}</span>
           <span className={account.is_active ? 'user-status-active' : 'user-status-disabled'}>{account.is_active ? 'نشط' : 'معطل'}</span>
-          {account.role === 'super_admin' ? <span className="protected-account">حساب محمي</span> : <div className="user-account-actions">
-            {account.role === 'trainee' ?
-              <button className="enroll-btn" disabled={savingId !== '' || !account.is_active} onClick={() => void changeRole(account, 'admin')}>{savingId === account.id ? 'جارٍ التحديث...' : 'ترقية إلى Admin'}</button> :
-              <button className="user-demote-btn" disabled={savingId !== '' || !account.is_active} onClick={() => void changeRole(account, 'trainee')}>{savingId === account.id ? 'جارٍ التحديث...' : 'إرجاع لمتدرب'}</button>}
-            {account.is_active ?
-              <button className="user-demote-btn" disabled={savingId !== ''} onClick={() => void changeAccountStatus(account, 'disable')}><UserX size={14}/> تعطيل</button> :
-              <button className="enroll-btn" disabled={savingId !== ''} onClick={() => void changeAccountStatus(account, 'reactivate')}><UserCheck size={14}/> إعادة تفعيل</button>}
-          </div>}
+          {account.role === 'super_admin' ? <span className="protected-account">حساب محمي</span> : <details className="user-account-actions">
+            <summary aria-label={`إجراءات حساب ${account.full_name || account.email || ''}`}><UserCog size={14}/> الإجراءات <ChevronDown size={14}/></summary>
+            <div className="user-account-menu" role="menu">
+              {account.role === 'trainee' ?
+                <button type="button" role="menuitem" disabled={savingId !== '' || !account.is_active} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); void changeRole(account, 'admin') }}>{savingId === account.id ? 'جارٍ التحديث...' : 'ترقية إلى Admin'}</button> :
+                <button type="button" role="menuitem" disabled={savingId !== '' || !account.is_active} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); void changeRole(account, 'trainee') }}>{savingId === account.id ? 'جارٍ التحديث...' : 'إرجاع إلى Trainee'}</button>}
+              {account.is_active ?
+                <button type="button" role="menuitem" disabled={savingId !== ''} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); void changeAccountStatus(account, 'disable') }}><UserX size={14}/> تعطيل الحساب</button> :
+                <button type="button" role="menuitem" disabled={savingId !== ''} onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); void changeAccountStatus(account, 'reactivate') }}><UserCheck size={14}/> تفعيل الحساب</button>}
+            </div>
+          </details>}
         </article>)}
       </div>}
     </section>
