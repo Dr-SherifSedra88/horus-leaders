@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   plugins: [react(), VitePWA({
     registerType: 'autoUpdate',
-    includeAssets: [],
+    includeAssets: ['horus-logo.webp'],
     manifest: {
       name: 'Horus Leaders', short_name: 'Horus', description: 'مجموعة حورس البحرية – قطاع إعداد قادة',
       theme_color: '#101d35', background_color: '#f5f7fb', display: 'standalone',
