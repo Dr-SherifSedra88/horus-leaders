@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+﻿import { useCallback, useEffect, useState } from 'react'
 import { CalendarCheck, CheckCircle2, Clock3, RefreshCw, Send, UserCheck, XCircle } from 'lucide-react'
 import { supabase } from './supabase'
 import AttendanceReports from './AttendanceReports'
@@ -281,13 +281,13 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
               <label>دقائق التأخير
                 <input type="number" min="0" max="1440" value={lateDrafts[member.id] ?? 0} onChange={event => setLateDrafts(old => ({...old,[member.id]:Number(event.target.value)}))}/>
               </label>
-              <button className="outline-btn" onClick={() => void manualStatus(member,'present')} disabled={saving}>حاضر</button>
-              <button className="outline-btn" onClick={() => void manualStatus(member,'late')} disabled={saving}>متأخر</button>
-              <button className="outline-btn" onClick={() => void manualStatus(member,'absent')} disabled={saving}>غائب</button>
+              <button className={`outline-btn attendance-action-btn attendance-action-present ${record?.status === 'present' ? 'is-selected' : ''}`} onClick={() => void manualStatus(member,'present')} disabled={saving}>حاضر</button>
+              <button className={`outline-btn attendance-action-btn attendance-action-late ${record?.status === 'late' ? 'is-selected' : ''}`} onClick={() => void manualStatus(member,'late')} disabled={saving}>متأخر</button>
+              <button className={`outline-btn attendance-action-btn attendance-action-absent ${record?.status === 'absent' ? 'is-selected' : ''}`} onClick={() => void manualStatus(member,'absent')} disabled={saving}>غائب</button>
               <label>سبب العذر (للغياب بعذر)
                 <input type="text" maxLength={300} placeholder={DEFAULT_EXCUSE_REASON} value={excuseDrafts[member.id] ?? record?.excuse_reason ?? ''} onChange={event => setExcuseDrafts(old => ({...old,[member.id]:event.target.value}))}/>
               </label>
-              <button className="outline-btn" onClick={() => void manualExcused(member)} disabled={saving}>غائب بعذر</button>
+              <button className={`outline-btn attendance-action-btn attendance-action-excused ${record?.status === 'excused' ? 'is-selected' : ''}`} onClick={() => void manualExcused(member)} disabled={saving}>غائب بعذر</button>
             </div>}
             {record && <small className="attendance-record-footer">وقت الإرسال: {showTime(record.recorded_at)}{record.approved_at ? ' · آخر اعتماد: ' + showTime(record.approved_at) : ''}</small>}
           </article>
@@ -297,3 +297,4 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
     {canManage && <AttendanceReports />}
   </section>
 }
+
