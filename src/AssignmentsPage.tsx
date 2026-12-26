@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ClipboardList, Plus, RefreshCw, Download, FileText, Clock, CheckCircle2, Lock, X, Send, Star, Pencil, Trash2 } from 'lucide-react'
+import { ClipboardList, Plus, RefreshCw, Download, FileText, Clock, CheckCircle2, Lock, X, Send, Star, Pencil, Trash2, ChevronDown } from 'lucide-react'
 import { supabase } from './supabase'
 
 type Cohort = { id: string; name: string; year: number }
@@ -25,6 +25,7 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [submissions, setSubmissions] = useState<Submission[]>([])
   const [people, setPeople] = useState<Record<string, string>>({})
+  const [cohortTrainees, setCohortTrainees] = useState<Record<string, string[]>>({})
   const [selectedCohort, setSelectedCohort] = useState('')
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -41,6 +42,7 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
   const [gradeValues, setGradeValues] = useState<Record<string, string>>({})
   const [feedbackValues, setFeedbackValues] = useState<Record<string, string>>({})
   const [userId, setUserId] = useState('')
+  const [expandedAssignmentId, setExpandedAssignmentId] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
     if (!supabase) { setError('تعذر الاتصال بقاعدة البيانات.'); setLoading(false); return }
@@ -79,12 +81,29 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
     if (submissionError) setError('تم تحميل التكليفات لكن تعذر تحميل التسليمات: ' + submissionError.message)
     const submissionList = (submissionRows ?? []) as Submission[]
     setSubmissions(submissionList)
-    if (canManage && submissionList.length) {
-      const ids = [...new Set(submissionList.map(x => x.trainee_id))]
-      const { data: peopleRows } = await supabase.from('profiles').select('id,full_name').in('id',ids)
-      const map: Record<string,string> = {}
-      ;((peopleRows ?? []) as Person[]).forEach(p => { map[p.id] = p.full_name })
-      setPeople(map)
+    if (canManage) {
+      const { data: enrollmentRows, error: enrollmentError } = await supabase.from('enrollments')
+        .select('cohort_id,trainee_id').in('cohort_id',cohortIds)
+      if (enrollmentError) {
+        setError('تم تحميل التكليفات لكن تعذر تحميل قائمة المتدربين: ' + enrollmentError.message)
+        setCohortTrainees({})
+      } else {
+        const roster: Record<string,string[]> = {}
+        ;(enrollmentRows ?? []).forEach(row => {
+          if (!roster[row.cohort_id]) roster[row.cohort_id] = []
+          roster[row.cohort_id].push(row.trainee_id)
+        })
+        setCohortTrainees(roster)
+        const ids = [...new Set([...(enrollmentRows ?? []).map(row => row.trainee_id), ...submissionList.map(x => x.trainee_id)])]
+        if (ids.length) {
+          const { data: peopleRows } = await supabase.from('profiles').select('id,full_name').in('id',ids)
+          const map: Record<string,string> = {}
+          ;((peopleRows ?? []) as Person[]).forEach(p => { map[p.id] = p.full_name })
+          setPeople(map)
+        } else {
+          setPeople({})
+        }
+      }
     }
     setLoading(false)
   }, [canManage])
@@ -228,7 +247,7 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
     {error && <div className="notice">{error}</div>}
     {success && <div className="admin-success">{success}</div>}
     {cohorts.length > 0 && <div className="sessions-toolbar">
-      <label>الدفعة<select value={selectedCohort} onChange={e=>setSelectedCohort(e.target.value)}>{cohorts.map(c=><option key={c.id} value={c.id}>{c.name} · {c.year}</option>)}</select></label>
+      <label>الدفعة<select value={selectedCohort} onChange={e=>{setSelectedCohort(e.target.value);setExpandedAssignmentId(null)}}>{cohorts.map(c=><option key={c.id} value={c.id}>{c.name} · {c.year}</option>)}</select></label>
       {canManage && <button className="gold-btn" onClick={()=>{resetForm();setShowForm(true)}}><Plus size={16}/> إنشاء تكليف</button>}
     </div>}
     {canManage && showForm && <form className="assignment-form" onSubmit={saveAssignment}>
@@ -247,13 +266,25 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
       const cohort = cohorts.find(c=>c.id===assignment.cohort_id)
       const ownSubmission = submissions.find(s=>s.assignment_id===assignment.id && s.trainee_id===userId)
       const assignmentSubmissions = submissions.filter(s=>s.assignment_id===assignment.id)
+      const submittedTraineeIds = new Set(assignmentSubmissions.map(sub=>sub.trainee_id))
+      const notSubmittedTraineeIds = (cohortTrainees[assignment.cohort_id] ?? []).filter(id=>!submittedTraineeIds.has(id))
       const expired = isExpired(assignment)
       const graded = ownSubmission?.grade !== null && ownSubmission?.grade !== undefined
       const canSubmit = !canManage && assignment.status==='published' && !expired && !graded
-      return <article className="assignment-card" key={assignment.id}>
-        <div className="assignment-card-top"><span className="cohort-status">{cohort?.name ?? 'الدفعة'}</span><span className={assignment.status==='closed' || expired?'assignment-status closed':'assignment-status'}>{!canManage && graded ? 'تم التقييم' : statusText(assignment)}</span></div>
-      {canManage && <div className="assignment-admin-actions"><button type="button" className="outline-btn" disabled={saving} onClick={()=>startEditing(assignment)}><Pencil size={14}/> تعديل التكليف</button><button type="button" className="outline-btn danger-action" disabled={saving} onClick={()=>void deleteAssignment(assignment)}><Trash2 size={14}/> حذف التكليف</button></div>}
-        <h2>{assignment.title}</h2>
+      const isExpanded = expandedAssignmentId === assignment.id
+      return <article className={canManage ? "assignment-card assignment-card-accordion" : "assignment-card"} key={assignment.id}>
+        {canManage ? <button type="button" className="assignment-accordion-trigger" aria-expanded={isExpanded} aria-controls={`assignment-details-${assignment.id}`} onClick={()=>setExpandedAssignmentId(current=>current===assignment.id?null:assignment.id)}>
+          <span className="assignment-accordion-title">{assignment.title}</span>
+          <span className="assignment-accordion-summary"><span>{cohort?.name ?? 'الدفعة'}</span><span>{assignmentSubmissions.length} تسليم</span><ChevronDown size={18} className={isExpanded ? 'is-expanded' : ''}/></span>
+        </button> : <>
+          <div className="assignment-card-top"><span className="cohort-status">{cohort?.name ?? 'الدفعة'}</span><span className={assignment.status==='closed' || expired?'assignment-status closed':'assignment-status'}>{statusText(assignment)}</span></div>
+          <h2>{assignment.title}</h2>
+        </>}
+        {(!canManage || isExpanded) && <div className="assignment-expanded-content" id={canManage ? `assignment-details-${assignment.id}` : undefined}>
+        {canManage && <>
+          <div className="assignment-card-top"><span className={assignment.status==='closed' || expired?'assignment-status closed':'assignment-status'}>{statusText(assignment)}</span></div>
+          <div className="assignment-admin-actions"><button type="button" className="outline-btn" disabled={saving} onClick={()=>startEditing(assignment)}><Pencil size={14}/> تعديل التكليف</button><button type="button" className="outline-btn danger-action" disabled={saving} onClick={()=>void deleteAssignment(assignment)}><Trash2 size={14}/> حذف التكليف</button></div>
+        </>}
         {assignment.instructions && <div className="assignment-instructions">{assignment.instructions}</div>}
         <div className="assignment-meta"><span><Clock size={14}/>{assignment.due_at?'آخر موعد: '+formatDate(assignment.due_at):'بدون موعد نهائي'}</span><span><Star size={14}/>الدرجة النهائية: {assignment.max_grade}</span>{canManage&&<span><CheckCircle2 size={14}/>{assignmentSubmissions.length} تسليم</span>}</div>
         {!canManage && <div className="trainee-submission">
@@ -282,7 +313,12 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
               </div>
             </div>
           })}
+          {notSubmittedTraineeIds.length>0 && <div className="assignment-not-submitted">
+            <strong>لم يسلّموا بعد ({notSubmittedTraineeIds.length})</strong>
+            <div>{notSubmittedTraineeIds.map(id=><span key={id}>{people[id] || ('متدرب · '+id.slice(0,8))}</span>)}</div>
+          </div>}
           {assignment.status==='published'&&!expired&&<button className="outline-btn close-assignment-btn" type="button" onClick={()=>void closeAssignment(assignment)}><Lock size={14}/> إغلاق التسليم</button>}
+        </div>}
         </div>}
       </article>
     })}</div>}

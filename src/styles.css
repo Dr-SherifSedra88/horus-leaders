@@ -279,3 +279,22 @@
 .attendance-view-tabs button{background:#d8b66d;border:1px solid #101d35;color:#101d35}
 .attendance-view-tabs button.active{background:#101d35;border-color:#d8b66d;color:#d8b66d;box-shadow:0 2px 7px #17243b18}
 .attendance-view-tabs button:hover{filter:brightness(.97)}
+
+
+/* Assignment manager accordion */
+.assignment-card-accordion{padding:0;overflow:hidden}
+.assignment-accordion-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 19px;border:0;background:#fff;color:#253149;text-align:right;cursor:pointer;font:inherit;transition:background .18s ease}
+.assignment-accordion-trigger:hover{background:#f8f9fb}
+.assignment-accordion-title{font-size:14px;font-weight:800;min-width:0;overflow-wrap:anywhere}
+.assignment-accordion-summary{display:flex;align-items:center;gap:12px;flex-shrink:0;color:#8792a4;font-size:10px}
+.assignment-accordion-summary svg{color:#a98237;transition:transform .2s ease}
+.assignment-accordion-summary svg.is-expanded{transform:rotate(180deg)}
+.assignment-expanded-content{padding:0 19px 18px;border-top:1px solid #eef1f5}
+.assignment-expanded-content>.assignment-card-top{padding-top:13px}
+@media(max-width:650px){.assignment-accordion-trigger{align-items:flex-start;padding:15px 14px}.assignment-accordion-title{font-size:12px}.assignment-accordion-summary{gap:7px;font-size:9px}.assignment-expanded-content{padding:0 14px 14px}}
+
+
+.assignment-not-submitted{display:grid;gap:9px;margin-top:14px;padding:12px;background:#fbf4e9;border:1px solid #eee0c6;border-radius:10px}
+.assignment-not-submitted>strong{font-size:11px;color:#8b6630}
+.assignment-not-submitted>div{display:flex;flex-wrap:wrap;gap:7px}
+.assignment-not-submitted>div>span{padding:5px 9px;border-radius:20px;background:#fff;color:#8b6630;font-size:10px}
