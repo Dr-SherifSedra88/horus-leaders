@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ClipboardList, Plus, RefreshCw, Download, FileText, Clock, CheckCircle2, Lock, X, Send, Star, Pencil, Trash2, ChevronDown, ChevronRight } from 'lucide-react'
 import { supabase } from './supabase'
+import LinkifiedText from './LinkifiedText'
 
 type Cohort = { id: string; name: string; year: number }
 type Assignment = {
@@ -257,7 +258,7 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
         {canManage ? <button type="button" className="assignment-admin-toggle" aria-expanded={expandedAssignmentId === assignment.id} onClick={() => { setExpandedAssignmentId(current => current === assignment.id ? null : assignment.id); setExpandedSubmissionId(null) }}><span><strong>{assignment.title}</strong><small>{assignmentSubmissions.length} تسليم · اضغط لعرض المتدربين</small></span>{expandedAssignmentId === assignment.id ? <ChevronDown size={20}/> : <ChevronRight size={20}/>}</button> : <h2>{assignment.title}</h2>}
         {canManage && expandedAssignmentId === assignment.id && <div className="assignment-admin-actions"><button type="button" className="outline-btn" disabled={saving} onClick={()=>startEditing(assignment)}><Pencil size={14}/> تعديل التكليف</button><button type="button" className="outline-btn danger-action" disabled={saving} onClick={()=>void deleteAssignment(assignment)}><Trash2 size={14}/> حذف التكليف</button></div>}
         {(!canManage || expandedAssignmentId === assignment.id) && <div className="assignment-expanded-content">
-        {assignment.instructions && <div className="assignment-instructions">{assignment.instructions}</div>}
+        {assignment.instructions && <div className="assignment-instructions"><LinkifiedText value={assignment.instructions}/></div>}
         <div className="assignment-meta"><span><Clock size={14}/>{assignment.due_at?'آخر موعد: '+formatDate(assignment.due_at):'بدون موعد نهائي'}</span><span><Star size={14}/>الدرجة النهائية: {assignment.max_grade}</span>{canManage&&<span><CheckCircle2 size={14}/>{assignmentSubmissions.length} تسليم</span>}</div>
         {!canManage && <div className="trainee-submission">
           {ownSubmission ? <div className="submission-state"><CheckCircle2 size={17}/><span>تم التسليم: {formatDate(ownSubmission.submitted_at)}{ownSubmission.grade!==null&&<b>الدرجة: {ownSubmission.grade} / {assignment.max_grade}</b>}{ownSubmission.feedback&&<small>ملاحظات المدرب: {ownSubmission.feedback}</small>}{ownSubmission.file_path&&<button type="button" className="text-action" onClick={()=>openFile(ownSubmission.file_path!)}><Download size={14}/> تحميل الملف المرسل</button>}</span></div> : <div className="submission-pending"><Clock size={16}/> لم يتم التسليم بعد</div>}
@@ -278,7 +279,7 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
               <button type="button" className="staff-submission-toggle" aria-expanded={expandedSubmissionId === sub.id} onClick={() => setExpandedSubmissionId(current => current === sub.id ? null : sub.id)}><strong>{person}</strong><span>{formatDate(sub.submitted_at)}</span>{expandedSubmissionId === sub.id ? <ChevronDown size={17}/> : <ChevronRight size={17}/>}</button>
               {expandedSubmissionId === sub.id && <div className="staff-submission-details">
               {sub.file_path&&<button type="button" className="text-action" onClick={()=>openFile(sub.file_path!)}><FileText size={14}/>{sub.file_name||'فتح الملف المرسل'} <Download size={14}/></button>}
-              {sub.answer_text&&<p>{sub.answer_text}</p>}
+              {sub.answer_text&&<p className="assignment-submission-answer"><LinkifiedText value={sub.answer_text}/></p>}
               <div className="grade-form">
                 <label>الدرجة<input type="number" min="0" max={assignment.max_grade} step="0.5" value={gradeValues[sub.id]??(sub.grade===null?'':String(sub.grade))} onChange={e=>setGradeValues(v=>({...v,[sub.id]:e.target.value}))} placeholder={'من '+assignment.max_grade}/></label>
                 <label>ملاحظات وتقييم<textarea rows={2} value={feedbackValues[sub.id]??sub.feedback??''} onChange={e=>setFeedbackValues(v=>({...v,[sub.id]:e.target.value}))} placeholder="اكتب ملاحظاتك للمتدرب..."/></label>

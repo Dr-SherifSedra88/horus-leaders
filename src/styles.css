@@ -306,3 +306,25 @@
 .assignments-page .staff-submission-toggle strong { flex: 1; }
 .assignments-page .staff-submission-toggle span { color: #667085; font-size: .8rem; }
 .assignments-page .staff-submission-details { padding: 14px; border: 1px solid #e4e7ec; border-top: 0; border-radius: 0 0 10px 10px; }
+
+
+/* Clickable links in assignment instructions and trainee submissions */
+.assignments-page .assignment-instructions a,
+.assignments-page .assignment-submission-answer a {
+  color: #8a672d;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  cursor: pointer;
+}
+.assignments-page .assignment-instructions a:hover,
+.assignments-page .assignment-submission-answer a:hover {
+  color: #5f461d;
+}
+.assignments-page .assignment-instructions,
+.assignments-page .assignment-submission-answer {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
