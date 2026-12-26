@@ -144,7 +144,7 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
     }, { onConflict: 'cohort_id,trainee_id,month_number' })
     setSavingMonth(null)
     if (saveError) {
-      const missingTable = saveError.code === '42P01' || /spiritual_mass_attendance.*does not exist/i.test(saveError.message)
+      const missingTable = saveError.code === '42P01' || saveError.code === 'PGRST205' || /spiritual_mass_attendance.*does not exist|could not find the table.*spiritual_mass_attendance/i.test(saveError.message)
       setError(missingTable
         ? 'جدول القداسات غير موجود في قاعدة البيانات. يلزم تطبيق ملف supabase/spiritual_followup.sql في Supabase أولًا. تفاصيل الخطأ: ' + saveError.message
         : 'تعذر حفظ تسجيل الشهر: ' + saveError.message + (saveError.code ? ' (' + saveError.code + ')' : ''))
