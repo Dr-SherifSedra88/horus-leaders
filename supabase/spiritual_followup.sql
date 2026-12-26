@@ -83,3 +83,6 @@ with check (
   trainee_id = (select auth.uid())
   and (select public.horus_is_enrolled(cohort_id))
 );
+
+-- Refresh PostgREST's schema cache so the new table is available to the app.
+notify pgrst, 'reload schema';
