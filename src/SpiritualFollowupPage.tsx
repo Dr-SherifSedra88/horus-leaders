@@ -97,22 +97,44 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
     async function loadSelectedCohort() {
       setAdminLoading(true)
       setError('')
-      const [enrollmentResult, profileResult, recordResult] = await Promise.all([
-        supabase!.from('enrollments').select('cohort_id,trainee_id').eq('cohort_id', selectedAdminCohort),
-        supabase!.from('profiles').select('id,full_name').eq('role', 'trainee'),
-        supabase!.from('spiritual_mass_attendance').select('cohort_id,trainee_id,month_number,attended').eq('cohort_id', selectedAdminCohort)
-      ])
+
+      // Load the cohort roster independently from the spiritual table.
+      // A missing spiritual table must never hide the trainees' names.
+      const { data: enrollmentData, error: enrollmentError } = await supabase!
+        .from('enrollments').select('cohort_id,trainee_id').eq('cohort_id', selectedAdminCohort)
+
       if (!active) return
-      const failed = [enrollmentResult, profileResult, recordResult].find(result => result.error)
-      if (failed?.error) {
-        setError('تعذر تحميل تقرير القداسات: ' + failed.error.message)
+      if (enrollmentError) {
+        setError('تعذر تحميل قائمة المتدربين في الدفعة: ' + enrollmentError.message)
         setAdminRows([])
         setAdminLoading(false)
         return
       }
+
+      const enrollments = (enrollmentData ?? []) as Enrollment[]
+      const traineeIds = [...new Set(enrollments.map(item => item.trainee_id))]
+      if (!traineeIds.length) {
+        setAdminRows([])
+        setAdminLoading(false)
+        return
+      }
+
+      const [profileResult, recordResult] = await Promise.all([
+        supabase!.from('profiles').select('id,full_name').in('id', traineeIds),
+        supabase!.from('spiritual_mass_attendance').select('cohort_id,trainee_id,month_number,attended').eq('cohort_id', selectedAdminCohort)
+      ])
+      if (!active) return
+
+      if (profileResult.error) {
+        setError('تم تحميل الدفعة لكن تعذر قراءة أسماء المتدربين: ' + profileResult.error.message)
+        setAdminRows([])
+        setAdminLoading(false)
+        return
+      }
+
       const traineeMap = new Map(((profileResult.data ?? []) as Trainee[]).map(person => [person.id, person.full_name || 'متدرب بدون اسم']))
       const records = (recordResult.data ?? []) as MassRecord[]
-      const rows = ((enrollmentResult.data ?? []) as Enrollment[]).flatMap(enrollment => {
+      const rows = enrollments.flatMap(enrollment => {
         const fullName = traineeMap.get(enrollment.trainee_id)
         if (!fullName) return []
         const monthsForTrainee: Record<number, boolean> = {}
@@ -122,9 +144,17 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
         const count = Object.values(monthsForTrainee).filter(Boolean).length
         return [{ id: enrollment.trainee_id, full_name: fullName, count, rate: Math.round((count / 12) * 1000) / 10, months: monthsForTrainee }]
       }).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'))
+
       setAdminRows(rows)
       setSelectedReportTrainee(current => rows.some(row => row.id === current) ? current : rows[0]?.id ?? '')
       setDetailTrainee(current => rows.some(row => row.id === current) ? current : '')
+
+      if (recordResult.error) {
+        const missingTable = recordResult.error.code === '42P01' || recordResult.error.code === 'PGRST205' || /spiritual_mass_attendance.*does not exist|could not find the table.*spiritual_mass_attendance/i.test(recordResult.error.message)
+        setError(missingTable
+          ? 'تم تحميل أسماء المتدربين، لكن جدول تسجيل القداسات غير موجود بعد. طبّق ملف supabase/spiritual_followup.sql في Supabase لتفعيل الحفظ والتقارير.'
+          : 'تم تحميل أسماء المتدربين، لكن تعذر تحميل تسجيلات القداسات: ' + recordResult.error.message)
+      }
       setAdminLoading(false)
     }
     void loadSelectedCohort()
