@@ -31,6 +31,10 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
   const [reportMode, setReportMode] = useState<'all' | 'single'>('all')
   const [selectedReportTrainee, setSelectedReportTrainee] = useState('')
   const [detailTrainee, setDetailTrainee] = useState('')
+  const [reportStatus, setReportStatus] = useState<'all' | 'accepted' | 'below'>('all')
+  const [includeSummary, setIncludeSummary] = useState(true)
+  const [includeStatus, setIncludeStatus] = useState(true)
+  const [includeMonths, setIncludeMonths] = useState(true)
 
   useEffect(() => {
     let active = true
@@ -120,7 +124,7 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
       }
 
       const [profileResult, recordResult] = await Promise.all([
-        supabase!.from('profiles').select('id,full_name').in('id', traineeIds),
+        supabase!.from('profiles').select('id,full_name').in('id', traineeIds).eq('role', 'trainee'),
         supabase!.from('spiritual_mass_attendance').select('cohort_id,trainee_id,month_number,attended').eq('cohort_id', selectedAdminCohort)
       ])
       if (!active) return
@@ -184,10 +188,33 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
     }
   }
 
-  const reportRows = useMemo(() => reportMode === 'single'
-    ? adminRows.filter(person => person.id === selectedReportTrainee)
-    : adminRows, [adminRows, reportMode, selectedReportTrainee])
+
+  const reportRows = useMemo(() => {
+    const byTrainee = reportMode === 'single'
+      ? adminRows.filter(person => person.id === selectedReportTrainee)
+      : adminRows
+    return byTrainee.filter(person => reportStatus === 'all'
+      || (reportStatus === 'accepted' ? person.count >= ACCEPTABLE_MASSES : person.count < ACCEPTABLE_MASSES))
+  }, [adminRows, reportMode, selectedReportTrainee, reportStatus])
   const selectedDetail = adminRows.find(person => person.id === detailTrainee) ?? null
+  const acceptedCount = reportRows.filter(person => person.count >= ACCEPTABLE_MASSES).length
+  const belowCount = reportRows.length - acceptedCount
+  const escapeHtml = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+  function exportMassReport() {
+    if (!reportRows.length) { setError('لا توجد بيانات مطابقة للفلاتر الحالية لتصديرها.'); return }
+    if (!includeSummary && !includeStatus && !includeMonths) { setError('اختر قسمًا واحدًا على الأقل ليظهر في التقرير.'); return }
+    const popup = window.open('', '_blank')
+    if (!popup) { setError('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.'); return }
+    const summarySection = includeSummary ? '<section><h2>ملخص وإحصائيات إجمالية</h2><div class="stats"><span>عدد المتدربين: <b>' + reportRows.length + '</b></span><span>مقبول: <b>' + acceptedCount + '</b></span><span>أقل من الحد: <b>' + belowCount + '</b></span><span>معيار القبول: <b>9 من 12 (75%)</b></span></div><table><thead><tr><th>المؤشر</th><th>العدد</th><th>النسبة</th></tr></thead><tbody><tr><td>مقبول</td><td>' + acceptedCount + '</td><td>' + (reportRows.length ? Math.round(acceptedCount / reportRows.length * 100) : 0) + '%</td></tr><tr><td>أقل من الحد</td><td>' + belowCount + '</td><td>' + (reportRows.length ? Math.round(belowCount / reportRows.length * 100) : 0) + '%</td></tr></tbody></table></section>' : ''
+    const statusSection = includeStatus ? '<section><h2>حالة كل متدرب</h2><table><thead><tr><th>م</th><th>اسم المتدرب</th><th>عدد القداسات</th><th>النسبة</th><th>الحالة</th></tr></thead><tbody>' + reportRows.map((person, index) => '<tr><td>' + (index + 1) + '</td><td>' + escapeHtml(person.full_name) + '</td><td>' + person.count + ' / 12</td><td>' + person.rate + '%</td><td>' + (person.count >= ACCEPTABLE_MASSES ? 'مقبول' : 'أقل من الحد المقبول') + '</td></tr>').join('') + '</tbody></table></section>' : ''
+    const monthsSection = includeMonths ? '<section class="months-section"><h2>تفاصيل الشهور الـ 12</h2><table><thead><tr><th>المتدرب</th>' + months.map(month => '<th>' + month + '</th>').join('') + '<th>الإجمالي</th></tr></thead><tbody>' + reportRows.map(person => '<tr><td>' + escapeHtml(person.full_name) + '</td>' + months.map((_, index) => '<td>' + (person.months[index + 1] ? 'حضر' : 'لم يسجل') + '</td>').join('') + '<td>' + person.count + ' / 12</td></tr>').join('') + '</tbody></table></section>' : ''
+    const cohort = cohorts.find(item => item.id === selectedAdminCohort)
+    const generatedAt = new Date().toLocaleString('ar-EG')
+    const filterLabel = reportStatus === 'all' ? 'كل الحالات' : reportStatus === 'accepted' ? 'مقبول فقط' : 'أقل من الحد فقط'
+    popup.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير القداسات الشهرية</title><style>*{box-sizing:border-box}body{font-family:Arial,Tahoma,sans-serif;color:#172033;font-size:11px;line-height:1.65;margin:0}.print-header{position:fixed;top:-20mm;right:0;left:0;height:16mm;border-bottom:2px solid #b18a43;padding:0 0 7px;display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{display:flex;align-items:center;gap:10px}.brand-mark{width:38px;height:38px;border:2px solid #b18a43;border-radius:50%;display:grid;place-items:center;color:#b18a43;font-size:17px;font-weight:bold}.brand-name{font-size:16px;font-weight:800;color:#172b4d}.brand-sub{font-size:10px;color:#8a6a32}.header-tag{text-align:left;color:#8a6a32;font-size:10px;font-weight:bold}.print-footer{position:fixed;bottom:-11mm;right:0;left:0;border-top:1px solid #d8c69f;padding-top:5px;display:flex;justify-content:space-between;color:#667085;font-size:9px}.page-number:after{content:counter(page)}h1{font-size:19px;color:#172b4d;margin:0 0 5px}h2{font-size:13px;color:#172b4d;margin:18px 0 8px;padding-right:8px;border-right:3px solid #b18a43;break-after:avoid;page-break-after:avoid}section{break-inside:auto}.months-section{break-before:page;page-break-before:always}.report-intro{margin:0 0 13px;color:#596579}.meta{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.meta span{background:#f7f5ef;border:1px solid #e8dfca;border-radius:6px;padding:6px 9px}.stats{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 18px}.stats span{border:1px solid #d8c69f;border-radius:7px;padding:6px 9px;background:#fcfbf8}table{width:100%;max-width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;margin-bottom:12px;break-inside:auto;page-break-inside:auto}thead{display:table-header-group}tbody{display:table-row-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #d6dbe3;padding:6px;text-align:right;overflow-wrap:anywhere;word-break:normal}th{background:#f0eee8;color:#34445d}tbody tr:nth-child(even){background:#fafbfc}.generated{text-align:left;color:#7a8494;font-size:9px;margin-top:10px}@page{size:A4 landscape;margin:23mm 12mm 18mm;@top-left{content:"تقرير إداري رسمي — القداسات الشهرية";font-family:Arial,Tahoma,sans-serif;font-size:9px;font-weight:bold;color:#8a6a32;border-bottom:1px solid #b18a43;padding-bottom:5px;vertical-align:bottom}@top-right{content:"مجموعة حورس البحرية — قطاع إعداد قادة";font-family:Arial,Tahoma,sans-serif;font-size:10px;font-weight:bold;color:#172b4d;border-bottom:1px solid #b18a43;padding-bottom:5px;vertical-align:bottom}@bottom-left{content:"مجموعة حورس البحرية — قطاع إعداد قادة";font-family:Arial,Tahoma,sans-serif;font-size:9px;color:#667085;border-top:1px solid #d8c69f;padding-top:5px;vertical-align:top}@bottom-right{content:"صفحة " counter(page) " من " counter(pages);font-family:Arial,Tahoma,sans-serif;font-size:9px;color:#667085;border-top:1px solid #d8c69f;padding-top:5px;vertical-align:top}}@media screen{body{padding:30px}.print-header{position:static;margin-bottom:18px}.print-footer{position:static;margin-top:20px}}@media print{html,body,main{writing-mode:horizontal-tb!important;transform:none!important}body{width:auto;min-height:0;padding:0}.print-header,.print-footer{display:none!important}}</style></head><body><header class="print-header"><div class="brand"><div class="brand-mark">ح</div><div><div class="brand-name">مجموعة حورس البحرية</div><div class="brand-sub">قطاع إعداد قادة</div></div></div><div class="header-tag">تقرير إداري رسمي<br/>القداسات الشهرية</div></header><main><h1>تقرير القداسات الشهرية</h1><p class="report-intro">تقرير متابعة انتظام المتدربين في القداسات الشهرية خلال الدفعة المحددة.</p><div class="meta"><span><b>الدفعة:</b> ' + escapeHtml(cohort?.name || '') + '</span><span><b>نطاق المتدربين:</b> ' + (reportMode === 'single' ? 'متدرب واحد' : 'كل المتدربين') + '</span><span><b>فلتر الحالة:</b> ' + filterLabel + '</span><span><b>عدد المتدربين:</b> ' + reportRows.length + '</span><span><b>تاريخ الاستخراج:</b> ' + escapeHtml(generatedAt) + '</span></div>' + summarySection + statusSection + monthsSection + '<p class="generated">تاريخ ووقت استخراج التقرير: ' + escapeHtml(generatedAt) + '</p></main><footer class="print-footer"><span>مجموعة حورس البحرية – قطاع إعداد قادة</span><span></span></footer><script>window.onload=()=>window.print()</script></body></html>')
+    popup.document.close()
+  }
 
   return <section className="spiritual-page" dir="rtl">
     <div className="spiritual-heading">
@@ -213,10 +240,9 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
           : !adminRows.length ? <div className="admin-empty">لا يوجد متدربون مسجلون في هذه الدفعة.</div>
           : <>
             <div className="spiritual-report-toolbar">
-              <label>نوع التقرير
+              <label>نطاق التقرير
                 <select value={reportMode} onChange={event => { setReportMode(event.target.value as 'all' | 'single'); setDetailTrainee('') }}>
-                  <option value="all">كل المتدربين</option>
-                  <option value="single">متدرب واحد</option>
+                  <option value="all">كل المتدربين</option><option value="single">متدرب واحد</option>
                 </select>
               </label>
               {reportMode === 'single' && <label>اختر المتدرب
@@ -224,11 +250,26 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
                   {adminRows.map(person => <option key={person.id} value={person.id}>{person.full_name}</option>)}
                 </select>
               </label>}
+              <label>حالة التقييم
+                <select value={reportStatus} onChange={event => setReportStatus(event.target.value as 'all' | 'accepted' | 'below')}>
+                  <option value="all">كل الحالات</option><option value="accepted">مقبول فقط</option><option value="below">أقل من الحد فقط</option>
+                </select>
+              </label>
             </div>
+            <details className="spiritual-report-content-dropdown">
+              <summary>أقسام التقرير المراد طباعتها</summary>
+              <div className="spiritual-report-content-options">
+                <label><input type="checkbox" checked={includeSummary} onChange={event => setIncludeSummary(event.target.checked)}/>ملخص وإحصائيات إجمالية</label>
+                <label><input type="checkbox" checked={includeStatus} onChange={event => setIncludeStatus(event.target.checked)}/>حالة كل متدرب (مقبول / أقل من الحد)</label>
+                <label><input type="checkbox" checked={includeMonths} onChange={event => setIncludeMonths(event.target.checked)}/>تفاصيل الشهور الـ 12</label>
+              </div>
+            </details>
             <div className="spiritual-report-summary">
               <div><span>عدد المتدربين في التقرير</span><strong>{reportRows.length}</strong></div>
+              <div><span>مقبول / أقل من الحد</span><strong>{acceptedCount} / {belowCount}</strong></div>
               <div><span>معيار القبول</span><strong>9 من 12 (75%)</strong></div>
             </div>
+            <button type="button" className="spiritual-export-btn" onClick={exportMassReport}><FileText size={16}/> تصدير PDF / طباعة</button>
             <div className="spiritual-admin-list">
               {reportRows.map(person => <article className="spiritual-admin-row spiritual-report-row" key={person.id}>
                 <div className="spiritual-report-person">
@@ -247,7 +288,7 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
                 </div>
               </article>)}
             </div>
-            {selectedDetail && <section className="spiritual-trainee-detail">
+            {selectedDetail && reportMode === 'single' && <section className="spiritual-trainee-detail">
               <div className="spiritual-detail-heading"><div><strong>{selectedDetail.full_name}</strong><span>سجل القداسات الشهري</span></div><span className={selectedDetail.count >= ACCEPTABLE_MASSES ? 'spiritual-accepted' : 'spiritual-below'}>{selectedDetail.count} / 12 · {selectedDetail.rate}%</span></div>
               <div className="spiritual-detail-months">
                 {months.map((month, index) => {
