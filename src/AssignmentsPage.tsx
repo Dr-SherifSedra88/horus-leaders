@@ -25,6 +25,7 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
   const [assignments, setAssignments] = useState<Assignment[]>([])
   const [submissions, setSubmissions] = useState<Submission[]>([])
   const [people, setPeople] = useState<Record<string, string>>({})
+  const [cohortTrainees, setCohortTrainees] = useState<Record<string, string[]>>({})
   const [selectedCohort, setSelectedCohort] = useState('')
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -80,12 +81,29 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
     if (submissionError) setError('تم تحميل التكليفات لكن تعذر تحميل التسليمات: ' + submissionError.message)
     const submissionList = (submissionRows ?? []) as Submission[]
     setSubmissions(submissionList)
-    if (canManage && submissionList.length) {
-      const ids = [...new Set(submissionList.map(x => x.trainee_id))]
-      const { data: peopleRows } = await supabase.from('profiles').select('id,full_name').in('id',ids)
-      const map: Record<string,string> = {}
-      ;((peopleRows ?? []) as Person[]).forEach(p => { map[p.id] = p.full_name })
-      setPeople(map)
+    if (canManage) {
+      const { data: enrollmentRows, error: enrollmentError } = await supabase.from('enrollments')
+        .select('cohort_id,trainee_id').in('cohort_id',cohortIds)
+      if (enrollmentError) {
+        setError('تم تحميل التكليفات لكن تعذر تحميل قائمة المتدربين: ' + enrollmentError.message)
+        setCohortTrainees({})
+      } else {
+        const roster: Record<string,string[]> = {}
+        ;(enrollmentRows ?? []).forEach(row => {
+          if (!roster[row.cohort_id]) roster[row.cohort_id] = []
+          roster[row.cohort_id].push(row.trainee_id)
+        })
+        setCohortTrainees(roster)
+        const ids = [...new Set([...(enrollmentRows ?? []).map(row => row.trainee_id), ...submissionList.map(x => x.trainee_id)])]
+        if (ids.length) {
+          const { data: peopleRows } = await supabase.from('profiles').select('id,full_name').in('id',ids)
+          const map: Record<string,string> = {}
+          ;((peopleRows ?? []) as Person[]).forEach(p => { map[p.id] = p.full_name })
+          setPeople(map)
+        } else {
+          setPeople({})
+        }
+      }
     }
     setLoading(false)
   }, [canManage])
@@ -248,6 +266,8 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
       const cohort = cohorts.find(c=>c.id===assignment.cohort_id)
       const ownSubmission = submissions.find(s=>s.assignment_id===assignment.id && s.trainee_id===userId)
       const assignmentSubmissions = submissions.filter(s=>s.assignment_id===assignment.id)
+      const submittedTraineeIds = new Set(assignmentSubmissions.map(sub=>sub.trainee_id))
+      const notSubmittedTraineeIds = (cohortTrainees[assignment.cohort_id] ?? []).filter(id=>!submittedTraineeIds.has(id))
       const expired = isExpired(assignment)
       const graded = ownSubmission?.grade !== null && ownSubmission?.grade !== undefined
       const canSubmit = !canManage && assignment.status==='published' && !expired && !graded
@@ -293,6 +313,10 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
               </div>
             </div>
           })}
+          {notSubmittedTraineeIds.length>0 && <div className="assignment-not-submitted">
+            <strong>لم يسلّموا بعد ({notSubmittedTraineeIds.length})</strong>
+            <div>{notSubmittedTraineeIds.map(id=><span key={id}>{people[id] || ('متدرب · '+id.slice(0,8))}</span>)}</div>
+          </div>}
           {assignment.status==='published'&&!expired&&<button className="outline-btn close-assignment-btn" type="button" onClick={()=>void closeAssignment(assignment)}><Lock size={14}/> إغلاق التسليم</button>}
         </div>}
         </div>}
