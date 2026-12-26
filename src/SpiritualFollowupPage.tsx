@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Church, BookOpen, Save, LoaderCircle, RefreshCw, FileText, CheckCircle2, XCircle } from 'lucide-react'
+import { Church, BookOpen, Save, LoaderCircle, RefreshCw, FileText, CheckCircle2, XCircle, Printer } from 'lucide-react'
 import { supabase } from './supabase'
 
 type SpiritualTab = 'mass' | 'notebook'
@@ -31,6 +31,9 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
   const [reportMode, setReportMode] = useState<'all' | 'single'>('all')
   const [selectedReportTrainee, setSelectedReportTrainee] = useState('')
   const [detailTrainee, setDetailTrainee] = useState('')
+  const [printSummary, setPrintSummary] = useState(true)
+  const [printMonthlyDetails, setPrintMonthlyDetails] = useState(false)
+  const [printStatus, setPrintStatus] = useState(true)
 
   useEffect(() => {
     let active = true
@@ -188,6 +191,11 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
     ? adminRows.filter(person => person.id === selectedReportTrainee)
     : adminRows, [adminRows, reportMode, selectedReportTrainee])
   const selectedDetail = adminRows.find(person => person.id === detailTrainee) ?? null
+  const reportAttendanceTotal = reportRows.reduce((total, person) => total + person.count, 0)
+  const reportPossibleTotal = reportRows.length * 12
+  const reportOverallRate = reportPossibleTotal ? Math.round((reportAttendanceTotal / reportPossibleTotal) * 1000) / 10 : 0
+  const reportAcceptedCount = reportRows.filter(person => person.count >= ACCEPTABLE_MASSES).length
+  const reportBelowCount = reportRows.length - reportAcceptedCount
 
   return <section className="spiritual-page" dir="rtl">
     <div className="spiritual-heading">
@@ -259,6 +267,40 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
                 })}
               </div>
             </section>}
+            <section className="spiritual-export-panel">
+              <div className="spiritual-export-heading"><div><strong>تجهيز التقرير للطباعة</strong><span>اختار البيانات اللي محتاج تظهر في النسخة النهائية.</span></div><Printer size={21}/></div>
+              <div className="spiritual-export-options">
+                <label><input type="checkbox" checked={printSummary} onChange={event => setPrintSummary(event.target.checked)}/> ملخص وإحصائيات إجمالية</label>
+                <label><input type="checkbox" checked={printStatus} onChange={event => setPrintStatus(event.target.checked)}/> حالة كل متدرب (مقبول / أقل من الحد)</label>
+                <label><input type="checkbox" checked={printMonthlyDetails} onChange={event => setPrintMonthlyDetails(event.target.checked)}/> تفاصيل الشهور الـ 12 لكل متدرب</label>
+              </div>
+              <button type="button" className="spiritual-export-btn" onClick={() => window.print()} disabled={!reportRows.length}><Printer size={16}/> طباعة / حفظ PDF</button>
+            </section>
+            <section className="spiritual-print-report" aria-hidden="true">
+              <header className="spiritual-print-header">
+                <div><strong>مجموعة حورس البحرية</strong><span>قطاع إعداد قادة · المتابعة الروحية</span></div>
+                <div><strong>تقرير القداسات الشهرية</strong><span>{cohorts.find(item => item.id === selectedAdminCohort)?.name ?? ''}</span></div>
+              </header>
+              {printSummary && <div className="spiritual-print-summary">
+                <div><span>عدد المتدربين</span><strong>{reportRows.length}</strong></div>
+                <div><span>إجمالي القداسات المسجلة</span><strong>{reportAttendanceTotal} من {reportPossibleTotal}</strong></div>
+                <div><span>نسبة الحضور الإجمالية</span><strong>{reportOverallRate}%</strong></div>
+                <div><span>مقبول / أقل من الحد</span><strong>{reportAcceptedCount} / {reportBelowCount}</strong></div>
+              </div>}
+              <table className="spiritual-print-table">
+                <thead><tr>
+                  <th>المتدرب</th><th>عدد القداسات</th><th>النسبة</th>
+                  {printStatus && <th>التقييم</th>}
+                  {printMonthlyDetails && months.map(month => <th key={month}>{month}</th>)}
+                </tr></thead>
+                <tbody>{reportRows.map(person => <tr key={person.id}>
+                  <td>{person.full_name}</td><td>{person.count} / 12</td><td>{person.rate}%</td>
+                  {printStatus && <td>{person.count >= ACCEPTABLE_MASSES ? 'مقبول' : 'أقل من الحد المقبول'}</td>}
+                  {printMonthlyDetails && months.map((month, index) => <td key={month}>{person.months[index + 1] ? 'حضر' : '—'}</td>)}
+                </tr>)}</tbody>
+              </table>
+              <footer className="spiritual-print-footer"><span>تم إنشاء التقرير من منصة Horus Leaders</span><span>{new Date().toLocaleDateString('ar-EG')}</span></footer>
+            </section>
           </>}
       </> : loading ? <div className="admin-empty"><LoaderCircle size={18}/> جارٍ تحميل تسجيلاتك...</div> : role !== 'trainee' ? <div className="admin-empty">سجّل الدخول أولًا لفتح المتابعة الروحية.</div> : <>
         <div className="spiritual-month-list">
