@@ -1,24 +1,8 @@
 -- Horus Leaders: monthly spiritual mass attendance
--- Run once in Supabase SQL Editor before using the Spiritual Follow-up section.
+-- Apply only after reviewing this script in Supabase SQL Editor.
+-- This module uses its own report helper and does not replace platform-wide role helpers.
 
--- Keep the existing role helpers compatible with Admin and Super Admin.
--- Casting role to text avoids enum-literal issues across deployed schema versions.
-create or replace function public.horus_is_staff()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1
-    from public.profiles p
-    where p.id = (select auth.uid())
-      and p.role::text in ('admin', 'instructor', 'super_admin')
-  );
-$$;
-
-create or replace function public.horus_is_admin()
+create or replace function public.horus_spiritual_can_view_reports()
 returns boolean
 language sql
 stable
@@ -33,10 +17,8 @@ as $$
   );
 $$;
 
-revoke all on function public.horus_is_staff() from public, anon;
-revoke all on function public.horus_is_admin() from public, anon;
-grant execute on function public.horus_is_staff() to authenticated;
-grant execute on function public.horus_is_admin() to authenticated;
+revoke all on function public.horus_spiritual_can_view_reports() from public, anon;
+grant execute on function public.horus_spiritual_can_view_reports() to authenticated;
 
 create table if not exists public.spiritual_mass_attendance (
   id uuid primary key default gen_random_uuid(),
@@ -52,11 +34,33 @@ create table if not exists public.spiritual_mass_attendance (
 alter table public.spiritual_mass_attendance enable row level security;
 revoke all on table public.spiritual_mass_attendance from anon;
 grant select, insert, update on table public.spiritual_mass_attendance to authenticated;
+grant select on table public.profiles, public.enrollments, public.cohorts to authenticated;
 
-drop policy if exists spiritual_mass_select_own_or_staff on public.spiritual_mass_attendance;
-create policy spiritual_mass_select_own_or_staff on public.spiritual_mass_attendance
+-- Admin and Super Admin can read the minimum source records needed for this report.
+-- These are additive policies; existing platform policies and role helpers stay untouched.
+drop policy if exists spiritual_reports_admin_read_profiles on public.profiles;
+create policy spiritual_reports_admin_read_profiles on public.profiles
 for select to authenticated
-using (trainee_id = (select auth.uid()) or (select public.horus_is_staff()));
+using ((select public.horus_spiritual_can_view_reports()));
+
+drop policy if exists spiritual_reports_admin_read_enrollments on public.enrollments;
+create policy spiritual_reports_admin_read_enrollments on public.enrollments
+for select to authenticated
+using ((select public.horus_spiritual_can_view_reports()));
+
+drop policy if exists spiritual_reports_admin_read_cohorts on public.cohorts;
+create policy spiritual_reports_admin_read_cohorts on public.cohorts
+for select to authenticated
+using ((select public.horus_spiritual_can_view_reports()));
+
+drop policy if exists spiritual_mass_select_own_or_admin on public.spiritual_mass_attendance;
+drop policy if exists spiritual_mass_select_own_or_staff on public.spiritual_mass_attendance;
+create policy spiritual_mass_select_own_or_admin on public.spiritual_mass_attendance
+for select to authenticated
+using (
+  trainee_id = (select auth.uid())
+  or (select public.horus_spiritual_can_view_reports())
+);
 
 drop policy if exists spiritual_mass_insert_own on public.spiritual_mass_attendance;
 create policy spiritual_mass_insert_own on public.spiritual_mass_attendance
