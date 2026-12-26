@@ -292,3 +292,9 @@
 .assignment-expanded-content{padding:0 19px 18px;border-top:1px solid #eef1f5}
 .assignment-expanded-content>.assignment-card-top{padding-top:13px}
 @media(max-width:650px){.assignment-accordion-trigger{align-items:flex-start;padding:15px 14px}.assignment-accordion-title{font-size:12px}.assignment-accordion-summary{gap:7px;font-size:9px}.assignment-expanded-content{padding:0 14px 14px}}
+
+
+.assignment-not-submitted{display:grid;gap:9px;margin-top:14px;padding:12px;background:#fbf4e9;border:1px solid #eee0c6;border-radius:10px}
+.assignment-not-submitted>strong{font-size:11px;color:#8b6630}
+.assignment-not-submitted>div{display:flex;flex-wrap:wrap;gap:7px}
+.assignment-not-submitted>div>span{padding:5px 9px;border-radius:20px;background:#fff;color:#8b6630;font-size:10px}
