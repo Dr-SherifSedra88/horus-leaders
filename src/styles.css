@@ -396,3 +396,33 @@
 .spiritual-admin-rate{display:grid;justify-items:end;gap:3px;flex:0 0 auto}
 .spiritual-admin-rate strong{color:#172b4d;font-size:19px}
 @media(max-width:600px){.spiritual-admin-row{align-items:flex-start}.spiritual-admin-rate strong{font-size:17px}}
+
+.spiritual-report-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.spiritual-report-toolbar label{display:grid;gap:7px;color:#172b4d;font-size:12px;font-weight:700}
+.spiritual-report-toolbar select{width:100%;min-width:0;min-height:42px;padding:9px 12px;border:1px solid #d9dee7;border-radius:8px;background:#fff;color:#172b4d;font:inherit}
+.spiritual-report-row{align-items:center}
+.spiritual-report-person{display:grid;gap:5px;min-width:0}
+.spiritual-report-person>strong{overflow-wrap:anywhere;color:#172b4d;font-size:13px}
+.spiritual-report-person>span{color:#77849a;font-size:11px}
+.spiritual-report-person small{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800}
+.spiritual-accepted{color:#28734d!important}
+.spiritual-below{color:#a64b42!important}
+.spiritual-report-actions{display:flex;align-items:center;gap:12px;flex:0 0 auto}
+.spiritual-details-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:35px;padding:7px 10px;border:1px solid #101d35;border-radius:8px;background:#d8b66d;color:#101d35;font:inherit;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer}
+.spiritual-trainee-detail{display:grid;gap:12px;padding:14px;border:1px solid #e8dfca;border-radius:12px;background:#fbfaf6}
+.spiritual-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.spiritual-detail-heading>div{display:grid;gap:4px}
+.spiritual-detail-heading strong{color:#172b4d;font-size:14px}
+.spiritual-detail-heading span{font-size:11px}
+.spiritual-detail-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.spiritual-detail-month{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px;border:1px solid #e8edf3;border-radius:8px;background:#fff}
+.spiritual-detail-month span{color:#172b4d;font-size:11px;font-weight:700}
+.spiritual-detail-month strong{font-size:10px;white-space:nowrap}
+@media(max-width:600px){
+ .spiritual-report-toolbar{grid-template-columns:1fr}
+ .spiritual-report-row{align-items:flex-start}
+ .spiritual-report-actions{align-items:flex-end;flex-direction:column;gap:7px}
+ .spiritual-details-btn{min-height:32px;padding:6px 8px}
+ .spiritual-detail-months{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .spiritual-detail-heading{align-items:flex-start;flex-direction:column}
+}
