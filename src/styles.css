@@ -426,3 +426,17 @@
  .spiritual-detail-months{grid-template-columns:repeat(2,minmax(0,1fr))}
  .spiritual-detail-heading{align-items:flex-start;flex-direction:column}
 }
+
+
+/* Monthly mass report content selector */
+.spiritual-report-content-dropdown{border:1px solid #dfe5ed;border-radius:9px;background:#fff;overflow:hidden}
+.spiritual-report-content-dropdown summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;font-size:11px;font-weight:700;color:#344158}
+.spiritual-report-content-dropdown summary::-webkit-details-marker{display:none}
+.spiritual-report-content-dropdown summary:after{content:'▾';color:#9a783d;font-size:14px}
+.spiritual-report-content-dropdown[open] summary{border-bottom:1px solid #edf0f4}
+.spiritual-report-content-options{display:grid;gap:0;padding:5px 12px}
+.spiritual-report-content-options label{display:flex;align-items:center;gap:9px;padding:9px 2px;border-bottom:1px solid #f0f2f5;color:#344158;font-size:11px;cursor:pointer}
+.spiritual-report-content-options label:last-child{border-bottom:0}
+.spiritual-report-content-options input{width:15px;height:15px;margin:0;accent-color:#a98237;flex:0 0 15px}
+.spiritual-report-toolbar{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:650px){.spiritual-report-toolbar{grid-template-columns:1fr}}
