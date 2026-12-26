@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Church, BookOpen, Save, LoaderCircle, RefreshCw } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Church, BookOpen, Save, LoaderCircle, RefreshCw, FileText, CheckCircle2, XCircle } from 'lucide-react'
 import { supabase } from './supabase'
 
 type SpiritualTab = 'mass' | 'notebook'
@@ -8,13 +8,16 @@ type MassRecord = { cohort_id: string; trainee_id: string; month_number: number;
 type Cohort = { id: string; name: string; year: number; status: string }
 type Enrollment = { cohort_id: string; trainee_id: string }
 type Trainee = { id: string; full_name: string }
-type AdminRow = { id: string; full_name: string; count: number; rate: number }
+type AdminRow = { id: string; full_name: string; count: number; rate: number; months: Record<number, boolean> }
+
 const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
+const ACCEPTABLE_MASSES = 9
 
 export default function SpiritualFollowupPage({ role }: { role: Role }) {
   const canManage = role === 'admin' || role === 'super_admin'
   const [tab, setTab] = useState<SpiritualTab>('mass')
   const [loading, setLoading] = useState(true)
+  const [adminLoading, setAdminLoading] = useState(false)
   const [savingMonth, setSavingMonth] = useState<number | null>(null)
   const [cohortId, setCohortId] = useState('')
   const [traineeId, setTraineeId] = useState('')
@@ -25,6 +28,9 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
   const [cohorts, setCohorts] = useState<Cohort[]>([])
   const [selectedAdminCohort, setSelectedAdminCohort] = useState('')
   const [adminRows, setAdminRows] = useState<AdminRow[]>([])
+  const [reportMode, setReportMode] = useState<'all' | 'single'>('all')
+  const [selectedReportTrainee, setSelectedReportTrainee] = useState('')
+  const [detailTrainee, setDetailTrainee] = useState('')
 
   useEffect(() => {
     let active = true
@@ -57,54 +63,40 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
       setLoading(false)
     }
 
-    async function loadAdmin() {
+    async function loadAdminCohorts() {
       if (!supabase) { setError('تعذر الاتصال بقاعدة البيانات.'); setLoading(false); return }
-      const [cohortResult, enrollmentResult, profileResult, recordResult] = await Promise.all([
-        supabase.from('cohorts').select('id,name,year,status').order('year', { ascending: false }),
-        supabase.from('enrollments').select('cohort_id,trainee_id'),
-        supabase.from('profiles').select('id,full_name').eq('role', 'trainee'),
-        supabase.from('spiritual_mass_attendance').select('cohort_id,trainee_id,month_number,attended')
-      ])
+      const { data, error: cohortError } = await supabase
+        .from('cohorts').select('id,name,year,status').order('year', { ascending: false })
       if (!active) return
-      const failed = [cohortResult, enrollmentResult, profileResult, recordResult].find(result => result.error)
-      if (failed?.error) {
-        setError('تعذر تحميل متابعة القداسات للإدارة: ' + failed.error.message)
+      if (cohortError) {
+        setError('تعذر تحميل الدفعات: ' + cohortError.message)
         setLoading(false)
         return
       }
-      const loadedCohorts = (cohortResult.data ?? []) as Cohort[]
-      setCohorts(loadedCohorts)
-      const initialCohort = loadedCohorts.find(item => item.status === 'active')?.id ?? loadedCohorts[0]?.id ?? ''
-      setSelectedAdminCohort(current => current && loadedCohorts.some(item => item.id === current) ? current : initialCohort)
-      const enrollments = (enrollmentResult.data ?? []) as Enrollment[]
-      const trainees = (profileResult.data ?? []) as Trainee[]
-      const records = (recordResult.data ?? []) as MassRecord[]
-      const traineeMap = new Map(trainees.map(person => [person.id, person.full_name || 'متدرب بدون اسم']))
-      const rowsByCohort = new Map<string, AdminRow[]>()
-      for (const enrollment of enrollments) {
-        const fullName = traineeMap.get(enrollment.trainee_id)
-        if (!fullName) continue
-        const count = records.filter(record => record.cohort_id === enrollment.cohort_id && record.trainee_id === enrollment.trainee_id && record.attended).length
-        const rows = rowsByCohort.get(enrollment.cohort_id) ?? []
-        rows.push({ id: enrollment.trainee_id, full_name: fullName, count, rate: Math.round((count / 12) * 1000) / 10 })
-        rowsByCohort.set(enrollment.cohort_id, rows)
-      }
-      setAdminRows(rowsByCohort.get(initialCohort) ?? [])
+      const loaded = (data ?? []) as Cohort[]
+      setCohorts(loaded)
+      const initial = loaded.find(item => item.status === 'active')?.id ?? loaded[0]?.id ?? ''
+      setSelectedAdminCohort(current => current && loaded.some(item => item.id === current) ? current : initial)
       setLoading(false)
     }
 
     setLoading(true)
     setError('')
-    if (canManage) void loadAdmin()
+    if (canManage) void loadAdminCohorts()
     else if (role === 'trainee') void loadTrainee()
     else setLoading(false)
     return () => { active = false }
   }, [canManage, role])
 
   useEffect(() => {
-    if (!canManage || !selectedAdminCohort || !supabase) return
+    if (!canManage || !selectedAdminCohort || !supabase) {
+      if (canManage && !selectedAdminCohort) setAdminRows([])
+      return
+    }
     let active = true
     async function loadSelectedCohort() {
+      setAdminLoading(true)
+      setError('')
       const [enrollmentResult, profileResult, recordResult] = await Promise.all([
         supabase!.from('enrollments').select('cohort_id,trainee_id').eq('cohort_id', selectedAdminCohort),
         supabase!.from('profiles').select('id,full_name').eq('role', 'trainee'),
@@ -112,22 +104,38 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
       ])
       if (!active) return
       const failed = [enrollmentResult, profileResult, recordResult].find(result => result.error)
-      if (failed?.error) { setError('تعذر تحميل بيانات الدفعة: ' + failed.error.message); return }
+      if (failed?.error) {
+        setError('تعذر تحميل تقرير القداسات: ' + failed.error.message)
+        setAdminRows([])
+        setAdminLoading(false)
+        return
+      }
       const traineeMap = new Map(((profileResult.data ?? []) as Trainee[]).map(person => [person.id, person.full_name || 'متدرب بدون اسم']))
       const records = (recordResult.data ?? []) as MassRecord[]
-      setAdminRows(((enrollmentResult.data ?? []) as Enrollment[]).flatMap(enrollment => {
+      const rows = ((enrollmentResult.data ?? []) as Enrollment[]).flatMap(enrollment => {
         const fullName = traineeMap.get(enrollment.trainee_id)
         if (!fullName) return []
-        const count = records.filter(record => record.trainee_id === enrollment.trainee_id && record.attended).length
-        return [{ id: enrollment.trainee_id, full_name: fullName, count, rate: Math.round((count / 12) * 1000) / 10 }]
-      }))
+        const monthsForTrainee: Record<number, boolean> = {}
+        records.filter(record => record.trainee_id === enrollment.trainee_id).forEach(record => {
+          monthsForTrainee[record.month_number] = record.attended
+        })
+        const count = Object.values(monthsForTrainee).filter(Boolean).length
+        return [{ id: enrollment.trainee_id, full_name: fullName, count, rate: Math.round((count / 12) * 1000) / 10, months: monthsForTrainee }]
+      }).sort((a, b) => a.full_name.localeCompare(b.full_name, 'ar'))
+      setAdminRows(rows)
+      setSelectedReportTrainee(current => rows.some(row => row.id === current) ? current : rows[0]?.id ?? '')
+      setDetailTrainee(current => rows.some(row => row.id === current) ? current : '')
+      setAdminLoading(false)
     }
     void loadSelectedCohort()
     return () => { active = false }
   }, [canManage, selectedAdminCohort])
 
   async function saveMonth(monthNumber: number) {
-    if (!supabase || !cohortId || !traineeId) return
+    if (!supabase || !cohortId || !traineeId) {
+      setError('بيانات الدفعة أو حساب المتدرب غير مكتملة؛ تعذر بدء الحفظ.')
+      return
+    }
     setSavingMonth(monthNumber); setError(''); setSuccess('')
     const attended = Boolean(draft[monthNumber])
     const { error: saveError } = await supabase.from('spiritual_mass_attendance').upsert({
@@ -138,13 +146,18 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
     if (saveError) {
       const missingTable = saveError.code === '42P01' || /spiritual_mass_attendance.*does not exist/i.test(saveError.message)
       setError(missingTable
-        ? 'جدول القداسات لم يتم إنشاؤه في قاعدة البيانات بعد. يلزم تطبيق ملف supabase/spiritual_followup.sql في Supabase SQL Editor أولًا.'
-        : 'تعذر حفظ تسجيل الشهر: ' + saveError.message)
+        ? 'جدول القداسات غير موجود في قاعدة البيانات. يلزم تطبيق ملف supabase/spiritual_followup.sql في Supabase أولًا. تفاصيل الخطأ: ' + saveError.message
+        : 'تعذر حفظ تسجيل الشهر: ' + saveError.message + (saveError.code ? ' (' + saveError.code + ')' : ''))
     } else {
       setSaved(current => ({ ...current, [monthNumber]: attended }))
       setSuccess('تم حفظ تسجيل ' + months[monthNumber - 1] + '.')
     }
   }
+
+  const reportRows = useMemo(() => reportMode === 'single'
+    ? adminRows.filter(person => person.id === selectedReportTrainee)
+    : adminRows, [adminRows, reportMode, selectedReportTrainee])
+  const selectedDetail = adminRows.find(person => person.id === detailTrainee) ?? null
 
   return <section className="spiritual-page" dir="rtl">
     <div className="spiritual-heading">
@@ -161,17 +174,62 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
       <div className="spiritual-panel-heading"><Church size={23}/><h2>القداس الشهري</h2></div>
       {canManage ? <>
         <label className="spiritual-admin-cohort">اختر الدفعة
-          <select value={selectedAdminCohort} onChange={event => setSelectedAdminCohort(event.target.value)}>
+          <select value={selectedAdminCohort} onChange={event => { setSelectedAdminCohort(event.target.value); setDetailTrainee('') }}>
             {cohorts.map(cohort => <option key={cohort.id} value={cohort.id}>{cohort.name} · {cohort.year}</option>)}
           </select>
         </label>
-        {loading ? <div className="admin-empty"><LoaderCircle size={18}/> جارٍ تحميل بيانات القداسات...</div>
+        {loading || adminLoading ? <div className="admin-empty"><LoaderCircle size={18}/> جارٍ تحميل بيانات القداسات...</div>
           : !selectedAdminCohort ? <div className="admin-empty">لا توجد دفعات مسجلة حتى الآن.</div>
           : !adminRows.length ? <div className="admin-empty">لا يوجد متدربون مسجلون في هذه الدفعة.</div>
-          : <div className="spiritual-admin-list">{adminRows.map(person => <article className="spiritual-admin-row" key={person.id}>
-            <div><strong>{person.full_name}</strong><span>{person.count} من 12 قداس</span></div>
-            <div className="spiritual-admin-rate"><strong>{person.rate}%</strong><small>نسبة الحضور</small></div>
-          </article>)}</div>}
+          : <>
+            <div className="spiritual-report-toolbar">
+              <label>نوع التقرير
+                <select value={reportMode} onChange={event => setReportMode(event.target.value as 'all' | 'single')}>
+                  <option value="all">كل المتدربين</option>
+                  <option value="single">متدرب واحد</option>
+                </select>
+              </label>
+              {reportMode === 'single' && <label>اختر المتدرب
+                <select value={selectedReportTrainee} onChange={event => setSelectedReportTrainee(event.target.value)}>
+                  {adminRows.map(person => <option key={person.id} value={person.id}>{person.full_name}</option>)}
+                </select>
+              </label>}
+            </div>
+            <div className="spiritual-report-summary">
+              <div><span>عدد المتدربين في التقرير</span><strong>{reportRows.length}</strong></div>
+              <div><span>معيار القبول</span><strong>9 من 12 (75%)</strong></div>
+            </div>
+            <div className="spiritual-admin-list">
+              {reportRows.map(person => <article className="spiritual-admin-row spiritual-report-row" key={person.id}>
+                <div className="spiritual-report-person">
+                  <strong>{person.full_name}</strong>
+                  <span>{person.count} / 12 قداس · {person.rate}%</span>
+                  <small className={person.count >= ACCEPTABLE_MASSES ? 'spiritual-accepted' : 'spiritual-below'}>
+                    {person.count >= ACCEPTABLE_MASSES ? <CheckCircle2 size={14}/> : <XCircle size={14}/>}
+                    {person.count >= ACCEPTABLE_MASSES ? 'مقبول' : 'أقل من الحد المقبول'}
+                  </small>
+                </div>
+                <div className="spiritual-report-actions">
+                  <div className="spiritual-admin-rate"><strong>{person.rate}%</strong><small>{person.count} من 12</small></div>
+                  <button type="button" className="spiritual-details-btn" onClick={() => { setDetailTrainee(current => current === person.id ? '' : person.id); setReportMode('single'); setSelectedReportTrainee(person.id) }}>
+                    <FileText size={14}/>{detailTrainee === person.id ? 'إخفاء التفاصيل' : 'تفاصيل'}
+                  </button>
+                </div>
+              </article>)}
+            </div>
+            {selectedDetail && <section className="spiritual-trainee-detail">
+              <div className="spiritual-detail-heading"><div><strong>{selectedDetail.full_name}</strong><span>سجل القداسات الشهري</span></div><span className={selectedDetail.count >= ACCEPTABLE_MASSES ? 'spiritual-accepted' : 'spiritual-below'}>{selectedDetail.count} / 12 · {selectedDetail.rate}%</span></div>
+              <div className="spiritual-detail-months">
+                {months.map((month, index) => {
+                  const attended = Boolean(selectedDetail.months[index + 1])
+                  return <div className="spiritual-detail-month" key={month}>
+                    <span>{month}</span>
+                    <strong className={attended ? 'spiritual-accepted' : 'spiritual-below'}>{attended ? 'حضر' : 'لم يسجل'}</strong>
+                  </div>
+                })}
+              </div>
+            </section>}
+          </>}
       </> : loading ? <div className="admin-empty"><LoaderCircle size={18}/> جارٍ تحميل تسجيلاتك...</div> : role !== 'trainee' ? <div className="admin-empty">سجّل الدخول أولًا لفتح المتابعة الروحية.</div> : <>
         <div className="spiritual-month-list">
           {months.map((month, index) => {
