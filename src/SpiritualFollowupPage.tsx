@@ -146,8 +146,6 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
     }
   }
 
-  const attendanceCount = months.filter((_, index) => saved[index + 1]).length
-
   return <section className="spiritual-page" dir="rtl">
     <div className="spiritual-heading">
       <div><span className="eyebrow">HORUS LEADERS · SPIRITUAL FOLLOW-UP</span><h1>المتابعة الروحية</h1></div>
