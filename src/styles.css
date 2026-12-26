@@ -284,13 +284,13 @@
 /* Assignment review: compact, single-open accordion for staff */
 .assignments-page .assignment-admin-toggle {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  margin: 14px 0 4px; padding: 15px 16px; border: 1px solid #b8944e; border-radius: 12px;
-  background: #172b4d; color: #d8b66d; text-align: right; cursor: pointer;
+  margin: 14px 0 4px; padding: 15px 16px; border: 1px solid #d7b56d; border-radius: 12px;
+  background: #101d35; color: #d8b66d; text-align: right; cursor: pointer;
   transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
 .assignments-page .assignment-admin-toggle:hover,
 .assignments-page .assignment-admin-toggle[aria-expanded="true"] {
-  background: #243d64; border-color: #d2ad62; box-shadow: 0 2px 8px #172b4d20;
+  background: #17243b; border-color: #e0c27d; box-shadow: 0 2px 8px #101d3526;
 }
 .assignments-page .assignment-admin-toggle svg { color: #d8b66d; flex-shrink: 0; }
 .assignments-page .assignment-admin-toggle > span { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
