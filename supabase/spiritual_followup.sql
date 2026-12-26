@@ -1,6 +1,8 @@
 -- Horus Leaders: monthly spiritual mass attendance
 -- Apply only after reviewing this script in Supabase SQL Editor.
 -- This module uses its own report helper and does not replace platform-wide role helpers.
+-- The application already supports the super_admin role; align the initial schema enum with it.
+alter type public.app_role add value if not exists 'super_admin';
 
 create or replace function public.horus_spiritual_can_view_reports()
 returns boolean
