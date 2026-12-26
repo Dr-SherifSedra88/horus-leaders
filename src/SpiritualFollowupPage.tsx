@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Church, BookOpen, Save, LoaderCircle, RefreshCw, Users } from 'lucide-react'
+import { Church, BookOpen, Save, LoaderCircle, RefreshCw } from 'lucide-react'
 import { supabase } from './supabase'
 
 type SpiritualTab = 'mass' | 'notebook'
