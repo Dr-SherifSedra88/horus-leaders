@@ -279,3 +279,25 @@
 .attendance-view-tabs button{background:#d8b66d;border:1px solid #101d35;color:#101d35}
 .attendance-view-tabs button.active{background:#101d35;border-color:#d8b66d;color:#d8b66d;box-shadow:0 2px 7px #17243b18}
 .attendance-view-tabs button:hover{filter:brightness(.97)}
+
+
+/* Assignment review: compact, single-open accordion for staff */
+.assignments-page .assignment-admin-toggle {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  margin: 14px 0 4px; padding: 15px 16px; border: 1px solid #d8c49b; border-radius: 12px;
+  background: #f8f5ee; color: #172b4d; text-align: right; cursor: pointer; transition: background .18s ease, border-color .18s ease;
+}
+.assignments-page .assignment-admin-toggle:hover { background: #f1eadb; border-color: #b8944e; }
+.assignments-page .assignment-admin-toggle > span { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.assignments-page .assignment-admin-toggle strong { font-size: 1rem; }
+.assignments-page .assignment-admin-toggle small { color: #667085; font-size: .82rem; }
+.assignments-page .assignment-expanded-content { margin-top: 12px; }
+.assignments-page .staff-submission-toggle {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+  border: 1px solid #e4e7ec; border-radius: 10px; background: #fff; color: #172b4d;
+  text-align: right; cursor: pointer; transition: background .18s ease, border-color .18s ease;
+}
+.assignments-page .staff-submission-toggle:hover { background: #f8f5ee; border-color: #d8c49b; }
+.assignments-page .staff-submission-toggle strong { flex: 1; }
+.assignments-page .staff-submission-toggle span { color: #667085; font-size: .8rem; }
+.assignments-page .staff-submission-details { padding: 14px; border: 1px solid #e4e7ec; border-top: 0; border-radius: 0 0 10px 10px; }
