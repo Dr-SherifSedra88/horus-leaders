@@ -184,13 +184,13 @@ export default function SpiritualFollowupPage({ role }: { role: Role }) {
           : <>
             <div className="spiritual-report-toolbar">
               <label>نوع التقرير
-                <select value={reportMode} onChange={event => setReportMode(event.target.value as 'all' | 'single')}>
+                <select value={reportMode} onChange={event => { setReportMode(event.target.value as 'all' | 'single'); setDetailTrainee('') }}>
                   <option value="all">كل المتدربين</option>
                   <option value="single">متدرب واحد</option>
                 </select>
               </label>
               {reportMode === 'single' && <label>اختر المتدرب
-                <select value={selectedReportTrainee} onChange={event => setSelectedReportTrainee(event.target.value)}>
+                <select value={selectedReportTrainee} onChange={event => { setSelectedReportTrainee(event.target.value); setDetailTrainee(event.target.value) }}>
                   {adminRows.map(person => <option key={person.id} value={person.id}>{person.full_name}</option>)}
                 </select>
               </label>}
