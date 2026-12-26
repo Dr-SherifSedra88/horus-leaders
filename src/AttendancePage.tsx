@@ -214,6 +214,7 @@ export default function AttendancePage({ role }: { role: 'super_admin' | 'admin'
       <div><div className="page-icon"><CalendarCheck size={27}/></div><span className="eyebrow">HORUS LEADERS · ATTENDANCE</span><h1>الحضور والغياب</h1><p>تسجيل الوصول، مراجعة الأعذار، ومتابعة دقائق التأخير.</p></div>
       {(!canManage || attendanceView === 'register') && <button className="outline-btn attendance-refresh" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15}/> تحديث</button>}
     </div>
+    <div className="notice attendance-policy-notice">تنبيه بشأن الاستمرار في الكورس: يُعد تجاوز ثلاث مرات غياب خلال العام التدريبي سببًا لعدم استيفاء شروط الاستمرار في الكورس. تُحتسب حالات الغياب بعذر معتمد والغياب بدون عذر ضمن هذا العدد؛ ثلاث مرات غياب تستوجب التحذير، ومن أربع مرات فأكثر لا يستوفي المتدرب شروط الاستمرار، مع خضوع الحالات الاستثنائية لمراجعة الإدارة.</div>
     {error && <div className="notice">{error}</div>}
     {success && <div className="attendance-success">{success}</div>}
     {canManage && <nav className="attendance-view-tabs" aria-label="التنقل داخل الحضور والغياب">
