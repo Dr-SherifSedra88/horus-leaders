@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ClipboardList, Plus, RefreshCw, Download, FileText, Clock, CheckCircle2, Lock, X, Send, Star, Pencil, Trash2 } from 'lucide-react'
+import { ClipboardList, Plus, RefreshCw, Download, FileText, Clock, CheckCircle2, Lock, X, Send, Star, Pencil, Trash2, ChevronDown, ChevronRight } from 'lucide-react'
 import { supabase } from './supabase'
 
 type Cohort = { id: string; name: string; year: number }
@@ -41,6 +41,8 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
   const [gradeValues, setGradeValues] = useState<Record<string, string>>({})
   const [feedbackValues, setFeedbackValues] = useState<Record<string, string>>({})
   const [userId, setUserId] = useState('')
+  const [expandedAssignmentId, setExpandedAssignmentId] = useState<string | null>(null)
+  const [expandedSubmissionId, setExpandedSubmissionId] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
     if (!supabase) { setError('تعذر الاتصال بقاعدة البيانات.'); setLoading(false); return }
@@ -252,8 +254,9 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
       const canSubmit = !canManage && assignment.status==='published' && !expired && !graded
       return <article className="assignment-card" key={assignment.id}>
         <div className="assignment-card-top"><span className="cohort-status">{cohort?.name ?? 'الدفعة'}</span><span className={assignment.status==='closed' || expired?'assignment-status closed':'assignment-status'}>{!canManage && graded ? 'تم التقييم' : statusText(assignment)}</span></div>
-      {canManage && <div className="assignment-admin-actions"><button type="button" className="outline-btn" disabled={saving} onClick={()=>startEditing(assignment)}><Pencil size={14}/> تعديل التكليف</button><button type="button" className="outline-btn danger-action" disabled={saving} onClick={()=>void deleteAssignment(assignment)}><Trash2 size={14}/> حذف التكليف</button></div>}
-        <h2>{assignment.title}</h2>
+        {canManage ? <button type="button" className="assignment-admin-toggle" aria-expanded={expandedAssignmentId === assignment.id} onClick={() => { setExpandedAssignmentId(current => current === assignment.id ? null : assignment.id); setExpandedSubmissionId(null) }}><span><strong>{assignment.title}</strong><small>{assignmentSubmissions.length} تسليم · اضغط لعرض المتدربين</small></span>{expandedAssignmentId === assignment.id ? <ChevronDown size={20}/> : <ChevronRight size={20}/>}</button> : <h2>{assignment.title}</h2>}
+        {canManage && expandedAssignmentId === assignment.id && <div className="assignment-admin-actions"><button type="button" className="outline-btn" disabled={saving} onClick={()=>startEditing(assignment)}><Pencil size={14}/> تعديل التكليف</button><button type="button" className="outline-btn danger-action" disabled={saving} onClick={()=>void deleteAssignment(assignment)}><Trash2 size={14}/> حذف التكليف</button></div>}
+        {(!canManage || expandedAssignmentId === assignment.id) && <div className="assignment-expanded-content">
         {assignment.instructions && <div className="assignment-instructions">{assignment.instructions}</div>}
         <div className="assignment-meta"><span><Clock size={14}/>{assignment.due_at?'آخر موعد: '+formatDate(assignment.due_at):'بدون موعد نهائي'}</span><span><Star size={14}/>الدرجة النهائية: {assignment.max_grade}</span>{canManage&&<span><CheckCircle2 size={14}/>{assignmentSubmissions.length} تسليم</span>}</div>
         {!canManage && <div className="trainee-submission">
@@ -272,7 +275,8 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
           {assignmentSubmissions.length===0 ? <p className="no-submissions">لم يرسل أي متدرب عمله حتى الآن.</p> : assignmentSubmissions.map(sub=>{
             const person = people[sub.trainee_id] || ('متدرب · '+sub.trainee_id.slice(0,8))
             return <div className="staff-submission" key={sub.id}>
-              <div className="staff-submission-head"><strong>{person}</strong><small>{formatDate(sub.submitted_at)}</small></div>
+              <button type="button" className="staff-submission-toggle" aria-expanded={expandedSubmissionId === sub.id} onClick={() => setExpandedSubmissionId(current => current === sub.id ? null : sub.id)}><strong>{person}</strong><span>{formatDate(sub.submitted_at)}</span>{expandedSubmissionId === sub.id ? <ChevronDown size={17}/> : <ChevronRight size={17}/>}</button>
+              {expandedSubmissionId === sub.id && <div className="staff-submission-details">
               {sub.file_path&&<button type="button" className="text-action" onClick={()=>openFile(sub.file_path!)}><FileText size={14}/>{sub.file_name||'فتح الملف المرسل'} <Download size={14}/></button>}
               {sub.answer_text&&<p>{sub.answer_text}</p>}
               <div className="grade-form">
@@ -280,9 +284,11 @@ export default function AssignmentsPage({ role }: { role: 'super_admin' | 'admin
                 <label>ملاحظات وتقييم<textarea rows={2} value={feedbackValues[sub.id]??sub.feedback??''} onChange={e=>setFeedbackValues(v=>({...v,[sub.id]:e.target.value}))} placeholder="اكتب ملاحظاتك للمتدرب..."/></label>
                 <button className="outline-btn" type="button" disabled={saving} onClick={()=>void saveGrade(sub)}>حفظ التقييم</button>
               </div>
+              </div>}
             </div>
           })}
           {assignment.status==='published'&&!expired&&<button className="outline-btn close-assignment-btn" type="button" onClick={()=>void closeAssignment(assignment)}><Lock size={14}/> إغلاق التسليم</button>}
+        </div>}
         </div>}
       </article>
     })}</div>}
