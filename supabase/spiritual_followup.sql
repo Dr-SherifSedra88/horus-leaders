@@ -1,25 +1,42 @@
 -- Horus Leaders: monthly spiritual mass attendance
 -- Run once in Supabase SQL Editor before using the Spiritual Follow-up section.
 
--- Ensure both Admin and Super Admin are treated as staff by RLS policies.
--- Cast role to text so this remains compatible with the deployed role column type.
+-- Keep the existing role helpers compatible with Admin and Super Admin.
+-- Casting role to text avoids enum-literal issues across deployed schema versions.
 create or replace function public.horus_is_staff()
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1
     from public.profiles p
     where p.id = (select auth.uid())
       and p.role::text in ('admin', 'instructor', 'super_admin')
   );
-$;
+$$;
+
+create or replace function public.horus_is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = (select auth.uid())
+      and p.role::text in ('admin', 'super_admin')
+  );
+$$;
 
 revoke all on function public.horus_is_staff() from public, anon;
+revoke all on function public.horus_is_admin() from public, anon;
 grant execute on function public.horus_is_staff() to authenticated;
+grant execute on function public.horus_is_admin() to authenticated;
 
 create table if not exists public.spiritual_mass_attendance (
   id uuid primary key default gen_random_uuid(),
