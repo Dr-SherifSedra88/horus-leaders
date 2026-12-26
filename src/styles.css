@@ -357,3 +357,42 @@
 .assignments-page .staff-submission-details .grade-form label {
   min-width: 0;
 }
+
+/* Spiritual follow-up: reuse the exact attendance navy-and-gold tab treatment */
+.spiritual-page{display:grid;gap:16px;min-width:0}
+.spiritual-heading h1{margin:7px 0 0;color:#1b2940;font-size:24px}
+.spiritual-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px;background:#f3f5f8;border:1px solid #e8edf3;border-radius:12px}
+.spiritual-tabs button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:9px 12px;border:1px solid #101d35;border-radius:9px;background:#d8b66d;color:#101d35;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.spiritual-tabs button.active{background:#101d35;border-color:#d8b66d;color:#d8b66d;box-shadow:0 2px 7px #17243b18}
+.spiritual-tabs button:hover{filter:brightness(.97)}
+.spiritual-panel{display:grid;gap:15px;padding:18px;background:#fff;border:1px solid #e8edf3;border-radius:14px;min-width:0}
+.spiritual-panel-heading{display:flex;align-items:center;gap:10px;color:#9b783d}
+.spiritual-panel-heading h2{margin:0;color:#1b2940;font-size:17px}
+.spiritual-month-list{display:grid;gap:8px}
+.spiritual-month-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:11px 12px;border:1px solid #e8edf3;border-radius:10px;background:#fbfcfe}
+.spiritual-month-choice{display:flex;align-items:center;gap:9px;min-width:0;color:#172b4d;font-size:13px;font-weight:700;cursor:pointer}
+.spiritual-month-choice input{appearance:none;-webkit-appearance:none;width:19px;height:19px;flex:0 0 19px;margin:0;border:2px solid #101d35;border-radius:2px;background:#fff;cursor:pointer}
+.spiritual-month-choice input:checked{background:#101d35;box-shadow:inset 0 0 0 4px #fff}
+.spiritual-save-btn,.spiritual-export-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:37px;padding:8px 13px;border:1px solid #101d35;border-radius:8px;background:#d8b66d;color:#101d35;font:inherit;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
+.spiritual-save-btn:disabled,.spiritual-export-btn:disabled{opacity:.55;cursor:not-allowed}
+.spiritual-save-placeholder{width:83px;flex:0 0 83px}
+.spiritual-report-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.spiritual-report-summary>div{display:grid;gap:5px;padding:13px;background:#f7f5ef;border:1px solid #e8dfca;border-radius:10px}
+.spiritual-report-summary span{font-size:10px;color:#77849a}
+.spiritual-report-summary strong{font-size:20px;color:#172b4d}
+.spiritual-export-btn{width:fit-content;min-height:42px;padding:10px 16px}
+.spiritual-notebook-placeholder{display:grid;justify-items:center;gap:10px;padding:35px 20px;text-align:center;border:1px dashed #d8c69f;border-radius:12px;background:#fbfaf6;color:#98783e}
+.spiritual-notebook-placeholder strong{color:#172b4d;font-size:15px}
+.spiritual-notebook-placeholder p{max-width:520px;margin:0;color:#77849a;font-size:11px;line-height:1.9}
+@media(max-width:600px){.spiritual-tabs{gap:6px}.spiritual-tabs button{font-size:10px;gap:6px;padding:8px 5px}.spiritual-panel{padding:13px}.spiritual-month-row{padding:10px}.spiritual-month-choice{font-size:12px}.spiritual-save-btn{min-width:78px}.spiritual-export-btn{width:100%}}
+
+.spiritual-admin-cohort{display:grid;gap:7px;color:#172b4d;font-size:12px;font-weight:700}
+.spiritual-admin-cohort select{width:100%;min-width:0;min-height:42px;padding:9px 12px;border:1px solid #d9dee7;border-radius:8px;background:#fff;color:#172b4d;font:inherit}
+.spiritual-admin-list{display:grid;gap:9px;min-width:0}
+.spiritual-admin-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:12px 13px;border:1px solid #e8edf3;border-radius:10px;background:#fbfcfe}
+.spiritual-admin-row>div:first-child{display:grid;gap:5px;min-width:0}
+.spiritual-admin-row>div:first-child strong{overflow-wrap:anywhere;color:#172b4d;font-size:13px}
+.spiritual-admin-row>div:first-child span,.spiritual-admin-rate small{color:#77849a;font-size:11px}
+.spiritual-admin-rate{display:grid;justify-items:end;gap:3px;flex:0 0 auto}
+.spiritual-admin-rate strong{color:#172b4d;font-size:19px}
+@media(max-width:600px){.spiritual-admin-row{align-items:flex-start}.spiritual-admin-rate strong{font-size:17px}}
