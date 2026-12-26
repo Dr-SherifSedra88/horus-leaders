@@ -328,3 +328,32 @@
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+
+
+/* Keep long uploaded filenames from overflowing mobile assignment reviews */
+.assignments-page .staff-submission-details {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.assignments-page .staff-submission-details .text-action {
+  display: inline-flex;
+  align-items: flex-start;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.assignments-page .staff-submission-details .text-action svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.assignments-page .staff-submission-details .grade-form {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.assignments-page .staff-submission-details .grade-form label {
+  min-width: 0;
+}
