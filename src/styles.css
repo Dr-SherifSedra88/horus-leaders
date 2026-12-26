@@ -284,10 +284,15 @@
 /* Assignment review: compact, single-open accordion for staff */
 .assignments-page .assignment-admin-toggle {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  margin: 14px 0 4px; padding: 15px 16px; border: 1px solid #d8c49b; border-radius: 12px;
-  background: #f8f5ee; color: #172b4d; text-align: right; cursor: pointer; transition: background .18s ease, border-color .18s ease;
+  margin: 14px 0 4px; padding: 15px 16px; border: 1px solid #b8944e; border-radius: 12px;
+  background: #172b4d; color: #d8b66d; text-align: right; cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-.assignments-page .assignment-admin-toggle:hover { background: #f1eadb; border-color: #b8944e; }
+.assignments-page .assignment-admin-toggle:hover,
+.assignments-page .assignment-admin-toggle[aria-expanded="true"] {
+  background: #243d64; border-color: #d2ad62; box-shadow: 0 2px 8px #172b4d20;
+}
+.assignments-page .assignment-admin-toggle svg { color: #d8b66d; flex-shrink: 0; }
 .assignments-page .assignment-admin-toggle > span { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
 .assignments-page .assignment-admin-toggle strong { font-size: 1rem; }
 .assignments-page .assignment-admin-toggle small { color: #667085; font-size: .82rem; }
